@@ -1,0 +1,6 @@
+# Configuración mínima para la CLI de Supabase (solo se usa al desplegar la función)
+project_id = "el-continental"
+
+[functions.game-action]
+# Verificamos el JWT dentro de la función (compatible con claves nuevas y antiguas)
+verify_jwt = false

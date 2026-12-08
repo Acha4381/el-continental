@@ -1,0 +1,66 @@
+import { Reorder, motion } from 'framer-motion';
+import type { Card } from '@engine';
+import { PlayingCard, CARD_DIM } from './PlayingCard';
+import { useEffect, useRef, useState } from 'react';
+
+interface Props {
+  cards: Card[];
+  onReorder: (ids: string[]) => void;
+  selected: Set<string>;
+  onToggle: (id: string) => void;
+  hint?: Set<string>;
+  newIds?: Set<string>;
+}
+
+/** Mano en abanico: arrastra para reordenar, clic para seleccionar. */
+export function Hand({ cards, onReorder, selected, onToggle, hint, newIds }: Props) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(900);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const n = cards.length;
+  const W = CARD_DIM.lg.w;
+  const step = n > 1 ? Math.min(W - 6, (Math.min(width, 1200) - W - 20) / (n - 1)) : 0;
+  const mid = (n - 1) / 2;
+  const angle = Math.min(2, 22 / Math.max(n, 1));
+  const byId = new Map(cards.map((c) => [c.id, c]));
+
+  return (
+    <div ref={wrap} className="w-full flex justify-center pt-9 pb-3 min-h-[172px]">
+      <Reorder.Group axis="x" values={cards.map((c) => c.id)} onReorder={onReorder} as="div" className="flex items-end">
+        {cards.map((c, i) => {
+          const off = i - mid;
+          const sel = selected.has(c.id);
+          return (
+            <Reorder.Item
+              key={c.id}
+              value={c.id}
+              as="div"
+              initial={newIds?.has(c.id) ? { y: -220, opacity: 0, rotate: -20 } : false}
+              animate={{ y: (sel ? -28 : 0) + off * off * 0.5, rotate: off * angle, opacity: 1 }}
+              whileHover={{ y: (sel ? -34 : -14) + off * off * 0.5, zIndex: 50 }}
+              whileDrag={{ scale: 1.08, zIndex: 60, rotate: 0 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              onTap={() => onToggle(c.id)}
+              style={{ marginLeft: i === 0 ? 0 : step - W, zIndex: i, transformOrigin: '50% 120%' }}
+              className="cursor-grab active:cursor-grabbing"
+            >
+              <PlayingCard card={byId.get(c.id)!} size="lg" selected={sel} highlight={!sel && hint?.has(c.id)} idle={i} />
+            </Reorder.Item>
+          );
+        })}
+        {n === 0 && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="font-pixel text-[19px] text-white/50 py-10">
+            Sin cartas
+          </motion.div>
+        )}
+      </Reorder.Group>
+    </div>
+  );
+}
