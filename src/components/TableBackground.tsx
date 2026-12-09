@@ -38,15 +38,26 @@ export function TableBackground({ round, forceId }: { round: number; forceId?: s
 export function TableFrame({ forceId }: { forceId?: string }) {
   const { table } = usePrefs();
   const id = forceId ?? table;
-  if (id === 'tapete') return <Frame color="#c9a24a" inset={14} />;
+  if (id === 'tapete') return <Frame color="#d4ad55" inset={14} ornate mids emblem double />;
   if (id === 'vintage') return <Frame color="#c9a24a" inset={14} ornate oval />;
   if (id === 'casino') return <Frame color="#e0b252" inset={16} ornate wood />;
   return null;
 }
 
-function Frame({ color, inset, ornate, oval, wood }: { color: string; inset: number; ornate?: boolean; oval?: boolean; wood?: boolean }) {
+function Frame({ color, inset, ornate, oval, wood, mids, emblem, double }: {
+  color: string; inset: number; ornate?: boolean; oval?: boolean; wood?: boolean; mids?: boolean; emblem?: boolean; double?: boolean;
+}) {
+  const mid = (pos: string, rot: number) => (
+    <svg viewBox="0 0 60 60" className={`absolute w-[46px] h-[46px] ${pos}`} style={{ transform: `rotate(${rot}deg)` }} aria-hidden>
+      <g fill="none" stroke={color} strokeWidth="2" strokeLinecap="round">
+        <path d="M30 6 L44 30 L30 54 L16 30 Z" fill={`${color}22`} />
+        <path d="M30 16 L38 30 L30 44 L22 30 Z" fill={color} stroke="none" opacity=".85" />
+        <path d="M30 6 C22 0 12 4 10 12 M30 54 C22 60 12 56 10 48" strokeWidth="1.5" />
+      </g>
+    </svg>
+  );
   const corner = (rot: number, pos: string) => (
-    <svg viewBox="0 0 100 100" className={`absolute w-[86px] h-[86px] ${pos}`} style={{ transform: `rotate(${rot}deg)` }} aria-hidden>
+    <svg viewBox="0 0 100 100" className={`absolute ${ornate ? "w-[124px] h-[124px]" : "w-[86px] h-[86px]"} ${pos}`} style={{ transform: `rotate(${rot}deg)` }} aria-hidden>
       <g fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round">
         <path d="M6 6 L64 6 M6 6 L6 64" />
         <path d="M12 12 L52 12 M12 12 L12 52" strokeWidth="1.2" opacity=".8" />
@@ -66,6 +77,27 @@ function Frame({ color, inset, ornate, oval, wood }: { color: string; inset: num
     <div className="pointer-events-none absolute z-0" style={{ inset }} aria-hidden>
       {wood && <div className="absolute -inset-[16px] rounded-[26px] border-[14px] border-[#3a1d0e] shadow-[inset_0_0_30px_rgba(0,0,0,.8),0_0_0_2px_#1c0d05]" />}
       <div className="absolute inset-0 rounded-[18px]" style={{ border: `2px solid ${color}`, boxShadow: `inset 0 0 0 5px transparent, inset 0 0 0 6px ${color}55` }} />
+      {double && <div className="absolute inset-[22px] rounded-[10px]" style={{ border: `1.5px solid ${color}99` }} />}
+      {mids && (
+        <>
+          {mid('left-[-21px] top-1/2 -translate-y-1/2', 90)}
+          {mid('right-[-21px] top-1/2 -translate-y-1/2', 90)}
+          {mid('top-[-21px] left-1/2 -translate-x-1/2', 0)}
+          {mid('bottom-[-21px] left-1/2 -translate-x-1/2', 0)}
+        </>
+      )}
+      {emblem && (
+        <svg className="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-[340px] h-[340px] opacity-[.13]" viewBox="0 0 200 200" aria-hidden>
+          <g fill="none" stroke={color} strokeWidth="2">
+            <circle cx="100" cy="100" r="92" /><circle cx="100" cy="100" r="84" strokeWidth="1" />
+            <circle cx="100" cy="100" r="58" strokeDasharray="2 6" />
+          </g>
+          <g fill={color} fontSize="34" textAnchor="middle" fontFamily="serif">
+            <text x="100" y="52">♠</text><text x="152" y="112">♥</text><text x="100" y="172">♦</text><text x="48" y="112">♣</text>
+          </g>
+          <path d="M100 78 L118 100 L100 122 L82 100 Z" fill={color} />
+        </svg>
+      )}
       {corner(0, 'top-0 left-0')}
       {corner(90, 'top-0 right-0')}
       {corner(180, 'bottom-0 right-0')}

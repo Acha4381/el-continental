@@ -84,8 +84,8 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
           <p className="text-white/70">Clic en carta = seleccionar · Arrastrar = reordenar · Clic en mazo/pozo = robar · BAJAR JUGADA = vas rellenando los huecos (Trío 1, Trío 2, Escalera 1…) seleccionando cartas y pulsando CONFIRMAR · METER CARTAS (o clic en una combinación con cartas seleccionadas) = añadirlas o cambiar un Joker · Pasa el ratón por las jugadas de los rivales para verlas en grande.</p>
         </div>
         <details className="col-span-2 border-t border-white/15 pt-3">
-          <summary className="font-pixel text-[16px] text-[#c79bff] cursor-pointer select-none">⚡ MODO FRENÉTICO · los 52 modificadores</summary>
-          <p className="text-[14px] text-white/70 my-2">En cada ronda sale uno al azar (sin repetirse) y se anuncia al empezar. 🍀 ayuda · ⚡ caos · 🔥 difícil.</p>
+          <summary className="font-pixel text-[16px] text-[#c79bff] cursor-pointer select-none">MODO FRENÉTICO · LOS 52 MODIFICADORES</summary>
+          <p className="text-[14px] text-white/70 my-2">En cada ronda sale uno al azar (sin repetirse) y se anuncia al empezar. Verde = suerte · morado = caos · rojo = difícil.</p>
           <ModList />
         </details>
       </div>

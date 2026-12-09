@@ -32,7 +32,7 @@ export function PuedoButton({
   const pct = w ? (left / (w.durationMs ?? PUEDO_WINDOW_MS)) * 100 : 0;
 
   const caption = !w
-    ? view.mod === 'silencio' ? '🤫 Silencio: esta ronda no hay ¡PUEDO!' : view.puedoLeft != null ? `Se activa con cada descarte · te quedan ${view.puedoLeft}` : 'Se activa con cada descarte'
+    ? view.mod === 'silencio' ? 'Silencio: esta ronda no hay ¡PUEDO!' : view.puedoLeft != null ? `Se activa con cada descarte · te quedan ${view.puedoLeft}` : 'Se activa con cada descarte'
     : noQuota && !isNext && w.discarderId !== me && !responded ? 'Cupo agotado: ya no puedes cantar ¡PUEDO!'
     : w.discarderId === me
       ? 'Esperando a los demás…'

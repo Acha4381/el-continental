@@ -111,17 +111,26 @@ export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
   const canAttachNow = !!me?.laidDown || mod === 'teLaMeto';
   const [extraSlots, setExtraSlots] = useState(0);
   const goldSet = useMemo(() => new Set(view?.golden ?? []), [view?.golden]);
-  // "Cartas giradas": los primeros 5 s de cada turno propio, la mano bocabajo salvo los extremos
-  const [flipped, setFlipped] = useState(false);
-  const turnKey = view && mod === 'cartasGiradas' && myTurn && phase === 'draw' ? `${view.round}-${view.turnIndex}-${view.subTurn ?? 0}-${view.log.length}` : null;
+  // "Cartas giradas": al empezar cada turno propio, las 2 de los extremos se ven 2 s y luego
+  // toda la mano queda bocabajo hasta los 5 s (hay que recordar dónde estaba cada carta).
+  const [flipStage, setFlipStage] = useState<'none' | 'middle' | 'all'>('none');
+  const flipTimers = useRef<number[]>([]);
+  const turnKey = view && mod === 'cartasGiradas' && myTurn && phase === 'draw' ? `${view.round}-${view.turnIndex}-${view.subTurn ?? 0}` : null;
   const lastFlip = useRef<string | null>(null);
   useEffect(() => {
-    if (!turnKey || lastFlip.current?.split('-').slice(0, 3).join('-') === turnKey.split('-').slice(0, 3).join('-')) return;
+    if (!turnKey || lastFlip.current === turnKey) return;
     lastFlip.current = turnKey;
-    setFlipped(true);
-    const t = setTimeout(() => setFlipped(false), 5000);
-    return () => clearTimeout(t);
+    flipTimers.current.forEach(clearTimeout);
+    setFlipStage('middle');
+    flipTimers.current = [
+      window.setTimeout(() => setFlipStage('all'), 2000),
+      window.setTimeout(() => setFlipStage('none'), 5000),
+    ];
   }, [turnKey]);
+  useEffect(() => {
+    if (mod !== 'cartasGiradas') { flipTimers.current.forEach(clearTimeout); setFlipStage('none'); }
+  }, [mod]);
+  useEffect(() => () => flipTimers.current.forEach(clearTimeout), []);
 
   useEffect(() => {
     if (phase === 'window' && view?.window && view.window.discarderId !== view.meId) sfx.play('window');
@@ -393,9 +402,9 @@ export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
   const giftTo = view.players[(meIdx + 1) % view.players.length];
   const myGiftDone = !!view.gift?.mine;
   const banner = phase === 'lastBreath'
-    ? inBreath ? `😮‍💨 ÚLTIMO SUSPIRO · ${closerName} ha cerrado: mete las cartas que puedas` : `😮‍💨 Último suspiro: los demás meten sus últimas cartas…`
+    ? inBreath ? `ÚLTIMO SUSPIRO · ${closerName} ha cerrado: mete las cartas que puedas` : `Último suspiro: los demás meten sus últimas cartas…`
     : phase === 'gift'
-    ? myGiftDone ? `🎁 Esperando a que los demás elijan su regalo (${view.gift?.done.length ?? 0}/${view.players.length})…` : `🎁 REGALO ENVENENADO · Elige 2 cartas para ${giftTo.name}`
+    ? myGiftDone ? `Esperando a que los demás elijan su regalo (${view.gift?.done.length ?? 0}/${view.players.length})…` : `REGALO ENVENENADO · Elige 2 cartas para ${giftTo.name}`
     : laying
     ? current >= 0 ? `Selecciona las cartas de tu ${template[current].label} y pulsa CONFIRMAR` : mod === 'bajadasExtra' ? '¡Listo! Añade EXTRAS o pulsa BAJAR JUGADA' : '¡Todo listo! Pulsa BAJAR JUGADA'
     : phase === 'window' && view.window?.nextId === view.meId
@@ -475,7 +484,7 @@ export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
           selected={selected}
           onToggle={toggle}
           newIds={newIds}
-          hideMiddle={flipped}
+          hideMode={flipStage}
           size={fit === 'tight' ? 'md' : 'lg'}
         />
 

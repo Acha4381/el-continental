@@ -122,6 +122,8 @@ export interface GameState {
   /** "Todos abajo": primer jugador en bajar y puntos acumulados */
   firstDown?: string | null;
   extraPts?: Record<string, number>;
+  /** "Cartas doradas": doradas que ha colocado cada jugador en la mesa */
+  goldPlaced?: Record<string, number>;
 }
 
 // ── Acciones ────────────────────────────────────────────────

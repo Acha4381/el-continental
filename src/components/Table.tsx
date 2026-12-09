@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useState } from 'react';
 import { Check, Crown, WifiOff, Bot } from 'lucide-react';
 import type { Card, GameView, Meld, PublicPlayer } from '@engine';
+import { PixelIcon } from './PixelIcon';
 import { PlayingCard, CARD_DIM, type CardSize } from './PlayingCard';
 
 // ── Combinación bajada (clicable para apoyar / cambiar Joker) ───────
@@ -183,7 +184,7 @@ export function DeckAndDiscard({
         </div>
         <span className="font-pixel text-[12px] text-white/60">POZO · {view.discardCount}</span>
         {view.mod === 'pozoExplosivo' && (
-          <span className={`font-pixel text-[13px] px-1.5 rounded ${(view.pileRun ?? 0) >= 4 ? 'bg-[#c92a33] text-white animate-pulse' : 'bg-black/40 text-[#ffb36b]'}`}>💥 {view.pileRun ?? 0}/6</span>
+          <span className={`font-pixel text-[13px] px-1.5 rounded ${(view.pileRun ?? 0) >= 4 ? 'bg-[#c92a33] text-white animate-pulse' : 'bg-black/40 text-[#ffb36b]'} inline-flex items-center gap-1`}><PixelIcon kind="bomba" size={14} />{view.pileRun ?? 0}/6</span>
         )}
       </div>
     </div>

@@ -3,10 +3,10 @@
 // Nombre de la función: game-action. Generado a partir de supabase/functions (motor incluido).
 
 
-// ../../home/claude/continental/supabase/functions/game-action/index.ts
+// supabase/functions/game-action/index.ts
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-// ../../home/claude/continental/supabase/functions/_shared/engine/cards.ts
+// supabase/functions/_shared/engine/cards.ts
 var SUITS = ["S", "H", "D", "C"];
 var SUIT_SYMBOL = { S: "\u2660", H: "\u2665", D: "\u2666", C: "\u2663", X: "\u2605" };
 var SUIT_NAME = { S: "Picas", H: "Corazones", D: "Diamantes", C: "Tr\xE9boles", X: "Joker" };
@@ -69,7 +69,7 @@ function shuffle(arr, seed) {
   return [a, s];
 }
 
-// ../../home/claude/continental/supabase/functions/_shared/engine/rules.ts
+// supabase/functions/_shared/engine/rules.ts
 var ROUNDS = [
   { round: 1, trios: 2, escaleras: 0, cards: 7, bonus: -10, label: "2 Tr\xEDos" },
   { round: 2, trios: 1, escaleras: 1, cards: 8, bonus: -20, label: "1 Tr\xEDo + 1 Escalera" },
@@ -84,8 +84,7 @@ var PUEDO_WINDOW_MS = 7e3;
 var MIN_PLAYERS = 2;
 var ruleFor = (round) => ROUNDS[Math.min(Math.max(round, 1), 7) - 1];
 
-// ../../home/claude/continental/supabase/functions/_shared/engine/modifiers.ts
-var TAG_EMOJI = { suerte: "\u{1F340}", caos: "\u26A1", dificil: "\u{1F525}" };
+// supabase/functions/_shared/engine/modifiers.ts
 var MODS = [
   { id: "lluviaComodines", group: "mazo", tag: "suerte", name: "Lluvia de comodines", desc: "Se juega con 10 Jokers extra en el mazo." },
   { id: "nocheNegra", group: "mazo", tag: "caos", name: "Noche negra", desc: "Solo Picas \u2660 y Tr\xE9boles \u2663 (barajas duplicadas), m\xE1s los Jokers." },
@@ -128,14 +127,14 @@ var MODS = [
   { id: "puedoDoble", group: "puedo", tag: "dificil", name: "\xA1PUEDO! doble", desc: "Cantar \xA1PUEDO! cuesta 2 cartas de castigo en lugar de 1." },
   { id: "cupo", group: "puedo", tag: "dificil", name: "Cupo limitado", desc: "Cada jugador solo puede cantar \xA1PUEDO! 2 veces en la ronda." },
   { id: "mechaCorta", group: "puedo", tag: "dificil", name: "Mecha corta", desc: "Solo 15 s por turno. Si se acaba, se descarta tu carta de menor valor." },
-  { id: "cartasDoradas", group: "mazo", tag: "suerte", name: "Cartas doradas", desc: "6 cartas brillan en dorado. Si cierras con alguna en tus combinaciones, \u221210 extra; cada dorada que te pillen en la mano suma 10." },
+  { id: "cartasDoradas", group: "mazo", tag: "suerte", name: "Cartas doradas", desc: "6 cartas brillan en dorado. Cada dorada que bajes o metas en la mesa te resta 10 puntos; cada una que te pillen en la mano suma 10." },
   { id: "tuBola", group: "mesa", tag: "suerte", name: "T\xFA a tu bola", desc: "La jugada es libre: 2 combinaciones cualesquiera (rondas 1-3) o 3 (rondas 4-7), tr\xEDos o escaleras." },
   { id: "mesaBlindada", group: "mesa", tag: "dificil", name: "Mesa blindada", desc: "Tras bajar, solo puedes meter cartas cuando puedas colocarlas todas de golpe (menos 1 para descartar)." },
   { id: "subasta", group: "puedo", tag: "caos", name: "\xA1PUEDO! Subasta", desc: "Si varios cantan \xA1PUEDO!, se la lleva quien acepte m\xE1s cartas de castigo (hasta 3)." },
   { id: "pozoExplosivo", group: "puedo", tag: "dificil", name: "Pozo explosivo", desc: "Si se acumulan 6 descartes sin que nadie coja del pozo, explota: se baraja en el mazo y todos roban 1." },
   { id: "turnoDoble", group: "puedo", tag: "caos", name: "Turno doble", desc: "Cada jugador roba y descarta 2 veces seguidas antes de pasar el turno." },
   { id: "ultimoSuspiro", group: "puntos", tag: "suerte", name: "\xDAltimo suspiro", desc: "Cuando alguien cierra, los dem\xE1s tienen 10 s para meter cartas sueltas en la mesa antes de contar." },
-  { id: "cartasGiradas", group: "mazo", tag: "dificil", name: "Cartas giradas", desc: "Los primeros 5 s de tu turno ves tu mano bocabajo, menos las 2 de los extremos." },
+  { id: "cartasGiradas", group: "mazo", tag: "dificil", name: "Cartas giradas", desc: "Al empezar tu turno solo ves 2 s las cartas de los extremos; luego toda tu mano queda bocabajo hasta los 5 s." },
   { id: "pedirCaro", group: "puntos", tag: "dificil", name: "Pedir sale caro", desc: "Cada \xA1PUEDO! que hagas te suma 5 puntos al final de la ronda." },
   { id: "castigoAleatorio", group: "puedo", tag: "caos", name: "Castigo aleatorio", desc: "Al hacer \xA1PUEDO! robas 1, 2 o 3 cartas de castigo, al azar." },
   { id: "todosAbajo", group: "puntos", tag: "dificil", name: "Todos abajo", desc: "Cuando alguien baja, cada vez que vuelve su turno los que a\xFAn no han bajado suman 3 puntos." }
@@ -285,7 +284,7 @@ function contractLabel(round, mod) {
   return parts.join(" + ") + (allOrNothing({ round, mods: mod ? [...Array(round - 1).fill(null), mod] : null }) ? " (bajada total)" : "");
 }
 
-// ../../home/claude/continental/supabase/functions/_shared/engine/melds.ts
+// supabase/functions/_shared/engine/melds.ts
 var MAX_RUN = 13;
 var SUITS4 = ["S", "H", "D", "C"];
 var SUITS_OF = { R: ["H", "D"], B: ["S", "C"] };
@@ -700,7 +699,7 @@ function planAttachAll(hand, melds, R = BASE_RULES) {
   return { items: [...items.entries()].map(([meldId, cardIds]) => ({ meldId, cardIds })), left };
 }
 
-// ../../home/claude/continental/supabase/functions/_shared/engine/game.ts
+// supabase/functions/_shared/engine/game.ts
 function createGame(players, opts = {}) {
   const now = opts.now ?? Date.now();
   const state = {
@@ -804,6 +803,7 @@ function startRound(s, now) {
   s.lastBreath = null;
   s.firstDown = null;
   s.extraPts = {};
+  s.goldPlaced = {};
   if (mod === "cartasDoradas") {
     const ids = s.deck.filter((c) => !isJoker(c)).map((c) => c.id);
     const gold = [];
@@ -836,7 +836,7 @@ function startRound(s, now) {
   log(s, `\u2014 Ronda ${s.round}: ${contractLabel(s.round, mod)} \xB7 ${handSize} cartas \u2014`, "info", now);
   const def = modDef(mod);
   if (def) {
-    log(s, `${TAG_EMOJI[def.tag]} ${def.name}: ${def.desc}`, "info", now);
+    log(s, `Modificador \xB7 ${def.name}: ${def.desc}`, "info", now);
     if (mod === "paloMaldito" && s.modSuit) log(s, `Palo maldito: ${SUIT_NAME[s.modSuit]} ${SUIT_SYMBOL[s.modSuit]} (\xD73)`, "info", now);
   }
   if (mod === "regalo") {
@@ -859,7 +859,7 @@ function finishGifts(s, now) {
   s.gifts = null;
   s.phase = "draw";
   s.turnDeadline = turnMs(s) ? now + turnMs(s) : null;
-  log(s, "\u{1F381} Regalos entregados: cada uno recibe 2 cartas de su izquierda.", "info", now);
+  log(s, "Regalos entregados: cada uno recibe 2 cartas de su izquierda.", "info", now);
 }
 var autoGift = (hand) => hand.filter((c) => !isJoker(c)).sort((a, b) => cardPoints(b) - cardPoints(a)).concat(hand.filter(isJoker)).slice(0, 2).map((c) => c.id);
 function drawFromDeck(s) {
@@ -886,7 +886,7 @@ function beginTurn(s, index, now, sameTurn = false) {
     if (late.length) {
       s.extraPts = { ...s.extraPts ?? {} };
       for (const p of late) s.extraPts[p.id] = (s.extraPts[p.id] ?? 0) + 3;
-      log(s, `\u23EC Todos abajo: +3 para ${late.map((p) => p.name).join(", ")}.`, "info", now);
+      log(s, `Todos abajo: +3 para ${late.map((p) => p.name).join(", ")}.`, "info", now);
     }
   }
 }
@@ -904,7 +904,7 @@ function maybeExplode(s, now, events) {
   const top = s.deck.pop();
   if (top) s.discard.push(top);
   s.discardLive = false;
-  log(s, "\u{1F4A5} \xA1El pozo explota! Se baraja en el mazo y todos roban 1 carta.", "puedo", now);
+  log(s, "\xA1El pozo explota! Se baraja en el mazo y todos roban 1 carta.", "puedo", now);
   events.push("puedo");
 }
 function closeRound(s, closerId, bonus, now, events) {
@@ -913,7 +913,7 @@ function closeRound(s, closerId, bonus, now, events) {
     s.window = null;
     s.lastBreath = { closerId, bonus, done: [] };
     s.turnDeadline = now + LAST_BREATH_MS;
-    log(s, `${nameOf(s, closerId)} cierra\u2026 \u{1F62E}\u200D\u{1F4A8} \xA1\xDAltimo suspiro! 10 s para meter cartas.`, "close", now);
+    log(s, `${nameOf(s, closerId)} cierra\u2026 \xA1\xDAltimo suspiro! 10 s para meter cartas.`, "close", now);
     events.push("window");
     return;
   }
@@ -936,7 +936,7 @@ function endRound(s, closerId, bonus, now) {
   for (const p of s.players) {
     let d = p.id === closerId ? bonus ? bonusPts : 0 : modHandPoints(p.hand, mod, s.modSuit);
     if (mod === "cartasDoradas") {
-      if (p.id === closerId && s.melds.some((m) => m.ownerId === p.id && m.slots.some((sl) => gold.has(sl.card.id)))) d -= 10;
+      d -= 10 * (s.goldPlaced?.[p.id] ?? 0);
       d += 10 * p.hand.filter((c) => gold.has(c.id)).length;
     }
     if (mod === "pedirCaro") d += 5 * (s.puedoUsed?.[p.id] ?? 0);
@@ -1093,6 +1093,11 @@ function takeFromHand(p, ids) {
 function afterHandChange(s, p, now, events) {
   if (p.hand.length === 0) closeRound(s, p.id, true, now, events);
 }
+function countGold(s, p, cards) {
+  if (!s.golden?.length) return;
+  const n = cards.filter((c) => s.golden.includes(c.id)).length;
+  if (n) s.goldPlaced = { ...s.goldPlaced ?? {}, [p.id]: (s.goldPlaced?.[p.id] ?? 0) + n };
+}
 var blindadaBlocks = (s, p, remaining) => currentMod(s) === "mesaBlindada" && remaining > 1;
 function applyAction(input, playerId, action, now = Date.now()) {
   const s = structuredClone(input);
@@ -1196,6 +1201,7 @@ function applyAction(input, playerId, action, now = Date.now()) {
       s.melds = melds;
       p.laidDown = true;
       if (!s.firstDown) s.firstDown = p.id;
+      countGold(s, p, cards);
       events.push("down");
       log(s, `${p.name} baja su jugada (${contractLabel(s.round, mod)}).`, "down", now);
       afterHandChange(s, p, now, events);
@@ -1227,6 +1233,7 @@ function applyAction(input, playerId, action, now = Date.now()) {
       }
       const used = new Set(all.map((c) => c.id));
       p.hand = p.hand.filter((c) => !used.has(c.id));
+      countGold(s, p, all);
       events.push("attach");
       log(s, `${p.name} apoya ${all.map(cardLabel).join(" ")} en la mesa.`, "down", now);
       if (breath) {
@@ -1250,6 +1257,7 @@ function applyAction(input, playerId, action, now = Date.now()) {
       s.melds[i] = r.meld;
       p.hand = p.hand.filter((c) => c.id !== card.id);
       p.hand.push(r.joker);
+      countGold(s, p, [card]);
       events.push("joker");
       log(s, `${p.name} rob\xF3 un Joker de la mesa con ${cardLabel(card)}.`, "joker", now);
       break;
@@ -1304,7 +1312,7 @@ function applyAction(input, playerId, action, now = Date.now()) {
       const ids = [...new Set(action.cardIds)];
       if (ids.length !== 2 || !takeFromHand(p, ids)) return fail("Elige exactamente 2 cartas de tu mano.");
       s.gifts = { ...s.gifts, [p.id]: ids };
-      log(s, `\u{1F381} ${p.name} ha preparado su regalo.`, "info", now);
+      log(s, `${p.name} ha preparado su regalo.`, "info", now);
       if (s.players.every((x) => s.gifts[x.id])) {
         finishGifts(s, now);
         events.push("gift");
@@ -1370,12 +1378,12 @@ function getView(s, playerId, now = Date.now()) {
     lastBreath: s.lastBreath ? { closerId: s.lastBreath.closerId, done: s.lastBreath.done } : null,
     extraPts: Object.fromEntries(s.players.map((p) => [
       p.id,
-      (s.extraPts?.[p.id] ?? 0) + (currentMod(s) === "pedirCaro" ? 5 * (s.puedoUsed?.[p.id] ?? 0) : 0)
+      (s.extraPts?.[p.id] ?? 0) + (currentMod(s) === "pedirCaro" ? 5 * (s.puedoUsed?.[p.id] ?? 0) : 0) - 10 * (s.goldPlaced?.[p.id] ?? 0)
     ]))
   };
 }
 
-// ../../home/claude/continental/supabase/functions/_shared/engine/ai.ts
+// supabase/functions/_shared/engine/ai.ts
 var colorOf = (c) => c.suit === "H" || c.suit === "D" ? "R" : "B";
 function runFamily(a, b, dist, R) {
   if (R.runMode === "suit") return a.suit === b.suit;
@@ -1611,7 +1619,7 @@ function runAbsentBots(input, absent, now, maxSteps = 60) {
   return { state: s, changed };
 }
 
-// ../../home/claude/continental/supabase/functions/game-action/index.ts
+// supabase/functions/game-action/index.ts
 var cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",

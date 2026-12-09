@@ -8,7 +8,7 @@ import { ROUNDS, TOTAL_ROUNDS, ruleFor } from './rules.ts';
 import { attachCards, buildMeld, findSwappableJoker, swapJoker } from './melds.ts';
 import {
   MECHA_MS, MODS, PUEDO_QUOTA, allOrNothing, contractLabel, contractOptions, currentMod, drawMods, modDef, modHandPoints,
-  puedoPenalty, puedoWindowMs, rulesOf, TAG_EMOJI,
+  puedoPenalty, puedoWindowMs, rulesOf,
 } from './modifiers.ts';
 
 export interface NewPlayer {
@@ -126,6 +126,7 @@ function startRound(s: GameState, now: number) {
   s.lastBreath = null;
   s.firstDown = null;
   s.extraPts = {};
+  s.goldPlaced = {};
   if (mod === 'cartasDoradas') {
     // 6 cartas al azar de toda la baraja de la ronda brillan en dorado
     const ids = s.deck.filter((c) => !isJoker(c)).map((c) => c.id);
@@ -159,7 +160,7 @@ function startRound(s: GameState, now: number) {
   log(s, `— Ronda ${s.round}: ${contractLabel(s.round, mod)} · ${handSize} cartas —`, 'info', now);
   const def = modDef(mod);
   if (def) {
-    log(s, `${TAG_EMOJI[def.tag]} ${def.name}: ${def.desc}`, 'info', now);
+    log(s, `Modificador · ${def.name}: ${def.desc}`, 'info', now);
     if (mod === 'paloMaldito' && s.modSuit) log(s, `Palo maldito: ${SUIT_NAME[s.modSuit]} ${SUIT_SYMBOL[s.modSuit]} (×3)`, 'info', now);
   }
   if (mod === 'regalo') {
@@ -184,7 +185,7 @@ function finishGifts(s: GameState, now: number) {
   s.gifts = null;
   s.phase = 'draw';
   s.turnDeadline = turnMs(s) ? now + turnMs(s)! : null;
-  log(s, '🎁 Regalos entregados: cada uno recibe 2 cartas de su izquierda.', 'info', now);
+  log(s, 'Regalos entregados: cada uno recibe 2 cartas de su izquierda.', 'info', now);
 }
 
 /** Si alguien no elige a tiempo: regala sus 2 cartas de más valor que no sean Jokers. */
@@ -218,7 +219,7 @@ function beginTurn(s: GameState, index: number, now: number, sameTurn = false) {
     if (late.length) {
       s.extraPts = { ...(s.extraPts ?? {}) };
       for (const p of late) s.extraPts[p.id] = (s.extraPts[p.id] ?? 0) + 3;
-      log(s, `⏬ Todos abajo: +3 para ${late.map((p) => p.name).join(', ')}.`, 'info', now);
+      log(s, `Todos abajo: +3 para ${late.map((p) => p.name).join(', ')}.`, 'info', now);
     }
   }
 }
@@ -238,7 +239,7 @@ function maybeExplode(s: GameState, now: number, events: GameEvent[]) {
   const top = s.deck.pop();
   if (top) s.discard.push(top);
   s.discardLive = false;
-  log(s, '💥 ¡El pozo explota! Se baraja en el mazo y todos roban 1 carta.', 'puedo', now);
+  log(s, '¡El pozo explota! Se baraja en el mazo y todos roban 1 carta.', 'puedo', now);
   events.push('puedo');
 }
 
@@ -249,7 +250,7 @@ function closeRound(s: GameState, closerId: string, bonus: boolean, now: number,
     s.window = null;
     s.lastBreath = { closerId, bonus, done: [] };
     s.turnDeadline = now + LAST_BREATH_MS;
-    log(s, `${nameOf(s, closerId)} cierra… 😮‍💨 ¡Último suspiro! 10 s para meter cartas.`, 'close', now);
+    log(s, `${nameOf(s, closerId)} cierra… ¡Último suspiro! 10 s para meter cartas.`, 'close', now);
     events.push('window');
     return;
   }
@@ -275,7 +276,9 @@ function endRound(s: GameState, closerId: string | null, bonus: boolean, now: nu
   for (const p of s.players) {
     let d = p.id === closerId ? (bonus ? bonusPts : 0) : modHandPoints(p.hand, mod, s.modSuit);
     if (mod === 'cartasDoradas') {
-      if (p.id === closerId && s.melds.some((m) => m.ownerId === p.id && m.slots.some((sl) => gold.has(sl.card.id)))) d -= 10;
+      // −10 por cada dorada que hayas puesto en la mesa (en tus combinaciones o en las de otros)
+      d -= 10 * (s.goldPlaced?.[p.id] ?? 0);
+      // +10 por cada dorada que te pillen en la mano
       d += 10 * p.hand.filter((c) => gold.has(c.id)).length;
     }
     if (mod === 'pedirCaro') d += 5 * (s.puedoUsed?.[p.id] ?? 0);
@@ -455,6 +458,13 @@ function afterHandChange(s: GameState, p: PlayerState, now: number, events: Game
   if (p.hand.length === 0) closeRound(s, p.id, true, now, events);
 }
 
+/** "Cartas doradas": apunta las doradas que el jugador pone en la mesa. */
+function countGold(s: GameState, p: PlayerState, cards: Card[]) {
+  if (!s.golden?.length) return;
+  const n = cards.filter((c) => s.golden!.includes(c.id)).length;
+  if (n) s.goldPlaced = { ...(s.goldPlaced ?? {}), [p.id]: (s.goldPlaced?.[p.id] ?? 0) + n };
+}
+
 /** "Mesa blindada": tras bajar, solo se mete si te quedan 0 o 1 cartas (la de descartar). */
 const blindadaBlocks = (s: GameState, p: PlayerState, remaining: number) =>
   currentMod(s) === 'mesaBlindada' && remaining > 1;
@@ -575,6 +585,7 @@ export function applyAction(
       s.melds = melds;
       p.laidDown = true;
       if (!s.firstDown) s.firstDown = p.id;
+      countGold(s, p, cards);
       events.push('down');
       log(s, `${p.name} baja su jugada (${contractLabel(s.round, mod)}).`, 'down', now);
       afterHandChange(s, p, now, events);
@@ -607,6 +618,7 @@ export function applyAction(
       }
       const used = new Set(all.map((c) => c.id));
       p.hand = p.hand.filter((c) => !used.has(c.id));
+      countGold(s, p, all);
       events.push('attach');
       log(s, `${p.name} apoya ${all.map(cardLabel).join(' ')} en la mesa.`, 'down', now);
       if (breath) {
@@ -631,6 +643,7 @@ export function applyAction(
       s.melds[i] = r.meld;
       p.hand = p.hand.filter((c) => c.id !== card.id);
       p.hand.push(r.joker);
+      countGold(s, p, [card]);
       events.push('joker');
       log(s, `${p.name} robó un Joker de la mesa con ${cardLabel(card)}.`, 'joker', now);
       break;
@@ -690,7 +703,7 @@ export function applyAction(
       const ids = [...new Set(action.cardIds)];
       if (ids.length !== 2 || !takeFromHand(p, ids)) return fail('Elige exactamente 2 cartas de tu mano.');
       s.gifts = { ...s.gifts, [p.id]: ids };
-      log(s, `🎁 ${p.name} ha preparado su regalo.`, 'info', now);
+      log(s, `${p.name} ha preparado su regalo.`, 'info', now);
       if (s.players.every((x) => s.gifts![x.id])) {
         finishGifts(s, now);
         events.push('gift');
@@ -760,7 +773,8 @@ export function getView(s: GameState, playerId: string, now: number = Date.now()
     lastBreath: s.lastBreath ? { closerId: s.lastBreath.closerId, done: s.lastBreath.done } : null,
     extraPts: Object.fromEntries(s.players.map((p) => [
       p.id,
-      (s.extraPts?.[p.id] ?? 0) + (currentMod(s) === 'pedirCaro' ? 5 * (s.puedoUsed?.[p.id] ?? 0) : 0),
+      (s.extraPts?.[p.id] ?? 0) + (currentMod(s) === 'pedirCaro' ? 5 * (s.puedoUsed?.[p.id] ?? 0) : 0)
+        - 10 * (s.goldPlaced?.[p.id] ?? 0),
     ])),
   };
 }
