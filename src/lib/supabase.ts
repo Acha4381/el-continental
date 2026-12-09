@@ -65,6 +65,7 @@ export interface RoomRow {
   host_id: string;
   status: 'lobby' | 'playing' | 'finished';
   turn_seconds: number;
+  frenetic?: boolean;
 }
 export interface PlayerRow {
   room_id: string;

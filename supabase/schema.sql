@@ -26,6 +26,8 @@ create table if not exists public.rooms (
 alter table public.rooms add column if not exists turn_seconds int not null default 90;
 alter table public.rooms drop constraint if exists rooms_turn_seconds_chk;
 alter table public.rooms add constraint rooms_turn_seconds_chk check (turn_seconds = 0 or turn_seconds between 15 and 600);
+-- Modo Frenético: un modificador al azar en cada ronda
+alter table public.rooms add column if not exists frenetic boolean not null default false;
 
 create table if not exists public.room_secrets (
   room_id       uuid primary key references public.rooms(id) on delete cascade,
@@ -243,6 +245,18 @@ begin
   update public.rooms set turn_seconds = p_turn_seconds, updated_at = now() where id = p_room;
 end $$;
 
+-- Modo Frenético (solo anfitrión y solo en el lobby)
+create or replace function public.set_room_mode(p_room uuid, p_frenetic boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare r public.rooms;
+begin
+  select * into r from public.rooms where id = p_room for update;
+  if not found then raise exception 'La sala no existe'; end if;
+  if r.host_id <> auth.uid() then raise exception 'Solo el anfitrión puede cambiar los ajustes'; end if;
+  if r.status <> 'lobby' then raise exception 'La partida ya ha empezado'; end if;
+  update public.rooms set frenetic = coalesce(p_frenetic, false), updated_at = now() where id = p_room;
+end $$;
+
 create or replace function public.list_public_rooms()
 returns table(room_id uuid, code text, host_name text, players int, created_at timestamptz)
 language sql stable security definer set search_path = public as $$
@@ -306,6 +320,7 @@ grant execute on function public.join_room(text, text, text) to authenticated;
 grant execute on function public.quick_match(text) to authenticated;
 grant execute on function public.leave_room(uuid) to authenticated;
 grant execute on function public.set_room_settings(uuid, int) to authenticated;
+grant execute on function public.set_room_mode(uuid, boolean) to authenticated;
 grant execute on function public.heartbeat(uuid) to authenticated;
 grant execute on function public.list_public_rooms() to authenticated;
 grant execute on function public.is_room_member(uuid) to authenticated;

@@ -75,6 +75,15 @@ input { user-select: text; }
   mix-blend-mode: overlay;
 }
 
+.gold-shine {
+  background:
+    linear-gradient(115deg, transparent 25%, rgba(255, 226, 120, 0.75) 42%, rgba(255, 255, 255, 0.9) 47%, rgba(255, 200, 60, 0.6) 52%, transparent 68%),
+    linear-gradient(180deg, rgba(255, 215, 90, 0.28), rgba(200, 140, 20, 0.22));
+  background-size: 260% 100%, 100% 100%;
+  animation: holo 1.8s linear infinite;
+  mix-blend-mode: hard-light;
+}
+
 .card-face {
   background:
     repeating-linear-gradient(0deg, rgba(0,0,0,.025) 0 1px, transparent 1px 3px),
@@ -209,3 +218,27 @@ input { user-select: text; }
 .bar-gold-coin   { background: radial-gradient(circle at 35% 30%, #fff6c8, #e8b21e 60%, #a8730d); color: #5a3606; }
 .bar-silver-coin { background: radial-gradient(circle at 35% 30%, #ffffff, #b9c2cf 60%, #7c8698); color: #2a3342; }
 .bar-bronze-coin { background: radial-gradient(circle at 35% 30%, #ffe0c4, #c47a3e 60%, #84451c); color: #3d1d08; }
+
+/* ── Fondos de mesa ─────────────────────────────── */
+@keyframes firefly {
+  0%, 100% { transform: translate(0, 0); opacity: 0.15; }
+  30% { opacity: 1; }
+  50% { transform: translate(18px, -24px); opacity: 0.4; }
+  70% { opacity: 0.95; }
+}
+.firefly {
+  background: #fff6a8;
+  box-shadow: 0 0 10px 4px rgba(255, 240, 120, 0.7);
+  animation: firefly 6s ease-in-out infinite;
+}
+@keyframes gearspin { to { rotate: 360deg; } }
+.gear-spin { animation: gearspin 40s linear infinite; }
+@keyframes retrofloor { to { background-position: 0 80px, 0 0; } }
+.retro-floor { animation: retrofloor 1.6s linear infinite; }
+@keyframes neondrift { to { transform: translateX(-50%); } }
+.neon-drift { animation: neondrift 26s linear infinite; }
+@keyframes arcadescroll { to { background-position: 240px 240px; } }
+.arcade-scroll { animation: arcadescroll 18s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .firefly, .gear-spin, .retro-floor, .neon-drift, .arcade-scroll { animation: none; }
+}

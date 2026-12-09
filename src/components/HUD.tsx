@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LogOut, Volume2, VolumeX, WifiOff, Check, Settings } from 'lucide-react';
 import { SettingsModal } from './SettingsModal';
-import { ruleFor, partialContract, TOTAL_ROUNDS, type GameView } from '@engine';
+import { ruleFor, partialContract, contractLabel, contractOptions, freePieces, meldRules, TOTAL_ROUNDS, type GameView } from '@engine';
+import { ModChip } from './Frenetic';
 import { setPrefs, usePrefs } from '../lib/prefs';
 
 const LOG_COLOR: Record<string, string> = {
@@ -39,17 +40,32 @@ export function HUD({
   view, online, onLeave, turnLeft,
 }: { view: GameView; online: Set<string> | null; onHelp?: () => void; onLeave: () => void; turnLeft: number | null }) {
   const rule = ruleFor(view.round);
+  const mod = view.mod ?? null;
+  const R = useMemo(() => meldRules(mod), [mod]);
   const me = view.players.find((p) => p.id === view.meId);
   const meIdx = view.players.findIndex((p) => p.id === view.meId);
   const { muted } = usePrefs();
   const [settings, setSettings] = useState(false);
 
   const progress = useMemo(
-    () => (me?.laidDown ? { trios: rule.trios, escaleras: rule.escaleras } : partialContract(view.hand, rule.trios, rule.escaleras)),
-    [view.hand, me?.laidDown, rule.trios, rule.escaleras],
+    () => (me?.laidDown ? { trios: rule.trios, escaleras: rule.escaleras } : partialContract(view.hand, rule.trios, rule.escaleras, R)),
+    [view.hand, me?.laidDown, rule.trios, rule.escaleras, R],
   );
-  const items: { label: string; ok: boolean }[] = [
-    ...Array.from({ length: rule.trios }, (_, i) => ({ label: rule.trios > 1 ? `TRÍO ${i + 1}` : 'TRÍO', ok: i < progress.trios })),
+  const free = mod === 'tuBola' ? freePieces(view.round) : 0;
+  const freeDone = useMemo(() => {
+    if (!free) return 0;
+    if (me?.laidDown) return free;
+    let best = 0;
+    for (const [t, e] of contractOptions(view.round, mod)) {
+      const p = partialContract(view.hand, t, e, R);
+      best = Math.max(best, p.trios + p.escaleras);
+    }
+    return best;
+  }, [free, me?.laidDown, view.hand, view.round, mod, R]);
+  const items: { label: string; ok: boolean }[] = free
+    ? Array.from({ length: free }, (_, i) => ({ label: `COMB. ${i + 1}`, ok: i < freeDone }))
+    : [] = [
+    ...Array.from({ length: rule.trios }, (_, i) => ({ label: `${R.trioMin === 4 ? 'CUARTETO' : 'TRÍO'}${rule.trios > 1 ? ` ${i + 1}` : ''}`, ok: i < progress.trios })),
     ...Array.from({ length: rule.escaleras }, (_, i) => ({ label: rule.escaleras > 1 ? `ESCALERA ${i + 1}` : 'ESCALERA', ok: i < progress.escaleras })),
   ];
 
@@ -80,7 +96,7 @@ export function HUD({
         </div>
         <div className="w-full h-[2px] bg-[#c9a44a]/40" />
         <div className="text-[15px] font-semibold leading-tight text-center tracking-wide">
-          <span className="text-[#5df08f]">JUGADA:</span> <span className="text-white">{rule.label.toUpperCase()}</span>
+          <span className="text-[#5df08f]">JUGADA:</span> <span className="text-white">{contractLabel(view.round, mod).toUpperCase()}</span>
         </div>
         <div className="grid grid-cols-2 gap-x-4 gap-y-2 w-full px-1">
           {items.map((it, i) => (
@@ -91,9 +107,10 @@ export function HUD({
           ))}
         </div>
         <div className="text-[14px] leading-tight text-white/60 text-center">
-          Bajar sin descartar: <span className="text-[#5df08f]">{rule.bonus} pts</span>
+          Bajar sin descartar: <span className="text-[#5df08f]">{rule.bonus * (mod === 'premioGordo' ? 2 : 1)} pts</span>
           {view.round === TOTAL_ROUNDS && <div className="text-[#ff9aa2] whitespace-normal">Ronda final: hay que ligar y bajar TODAS las cartas a la vez.</div>}
         </div>
+        {view.frenetic && <ModChip view={view} />}
         {turnLeft !== null && (
           <div className={`text-[15px] leading-none ${turnLeft < 10_000 ? 'text-[#ff7a85] animate-pulse' : 'text-white/70'}`}>
             ⏱ {myTurn ? 'Tu turno' : `Turno de ${view.players[view.turnIndex]?.name}`}: {Math.max(0, Math.ceil(turnLeft / 1000))} s

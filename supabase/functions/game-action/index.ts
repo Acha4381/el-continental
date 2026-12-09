@@ -97,14 +97,14 @@ Deno.serve(async (req) => {
 
     // ── INICIAR PARTIDA ──
     if (action.type === 'start') {
-      const { data: room, error: rErr } = await admin.from('rooms').select('host_id, status, turn_seconds').eq('id', roomId).single();
+      const { data: room, error: rErr } = await admin.from('rooms').select('host_id, status, turn_seconds, frenetic').eq('id', roomId).single();
       if (rErr) throw rErr;
       if (room.host_id !== uid) return json({ ok: false, error: 'Solo el anfitrión puede iniciar' }, 403);
       if (room.status !== 'lobby') return json({ ok: false, error: 'La partida ya empezó' }, 409);
       if (members_.length < MIN_PLAYERS) return json({ ok: false, error: 'Hacen falta al menos 2 jugadores' }, 400);
       const state = createGame(
         members_.map((m) => ({ id: m.user_id, name: m.nickname })),
-        { turnTimeoutMs: room.turn_seconds > 0 ? room.turn_seconds * 1000 : null, now: Date.now() },
+        { turnTimeoutMs: room.turn_seconds > 0 ? room.turn_seconds * 1000 : null, now: Date.now(), frenetic: !!room.frenetic },
       );
       const ok = await commit(roomId, -1, state, 'playing');
       if (!ok) return json({ ok: false, error: 'La partida ya existía' }, 409);

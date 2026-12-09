@@ -10,10 +10,12 @@ interface Props {
   onToggle: (id: string) => void;
   hint?: Set<string>;
   newIds?: Set<string>;
+  /** "Cartas giradas": todas bocabajo menos las de los extremos */
+  hideMiddle?: boolean;
 }
 
 /** Mano en abanico: arrastra para reordenar, clic para seleccionar. */
-export function Hand({ cards, onReorder, selected, onToggle, hint, newIds, size = 'lg' }: Props & { size?: CardSize }) {
+export function Hand({ cards, onReorder, selected, onToggle, hint, newIds, hideMiddle, size = 'lg' }: Props & { size?: CardSize }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(900);
   useEffect(() => {
@@ -51,7 +53,7 @@ export function Hand({ cards, onReorder, selected, onToggle, hint, newIds, size 
               style={{ marginLeft: i === 0 ? 0 : step - W, zIndex: i, transformOrigin: '50% 120%' }}
               className="cursor-grab active:cursor-grabbing"
             >
-              <PlayingCard card={byId.get(c.id)!} size={size} selected={sel} highlight={!sel && hint?.has(c.id)} idle={i} />
+              <PlayingCard card={byId.get(c.id)!} faceDown={hideMiddle && i > 0 && i < n - 1} size={size} selected={sel} highlight={!sel && hint?.has(c.id)} idle={i} />
             </Reorder.Item>
           );
         })}

@@ -150,7 +150,12 @@ export function DeckAndDiscard({
             </div>
           ))}
           <motion.div whileHover={canDraw ? { y: -6, rotate: -2 } : undefined} className={canDraw ? 'cursor-pointer relative' : 'relative'}>
-            <PlayingCard faceDown size={size} highlight={canDraw} tilt={canDraw} />
+            {view.deckTop ? (
+              // "Mazo revelado": la carta de arriba se ve
+              <PlayingCard card={view.deckTop} size={size} highlight={canDraw} tilt={canDraw} />
+            ) : (
+              <PlayingCard faceDown size={size} highlight={canDraw} tilt={canDraw} />
+            )}
           </motion.div>
           <span className="absolute -bottom-2 -right-3 font-pixel text-[20px] bg-[#0d0f1c] border-2 border-white/40 rounded-md px-2 py-1.5 text-white z-10">
             {view.deckCount}
@@ -177,6 +182,9 @@ export function DeckAndDiscard({
           </AnimatePresence>
         </div>
         <span className="font-pixel text-[12px] text-white/60">POZO · {view.discardCount}</span>
+        {view.mod === 'pozoExplosivo' && (
+          <span className={`font-pixel text-[13px] px-1.5 rounded ${(view.pileRun ?? 0) >= 4 ? 'bg-[#c92a33] text-white animate-pulse' : 'bg-black/40 text-[#ffb36b]'}`}>💥 {view.pileRun ?? 0}/6</span>
+        )}
       </div>
     </div>
   );
@@ -184,7 +192,7 @@ export function DeckAndDiscard({
 
 // ── Zona central "COMBINACIONES EN MESA" / preparación de la jugada ──
 export interface LaySlot {
-  type: 'trio' | 'escalera';
+  type: 'trio' | 'escalera' | 'extra';
   label: string;
   cards: Card[];
 }

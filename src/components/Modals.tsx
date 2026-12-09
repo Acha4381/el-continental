@@ -3,6 +3,7 @@ import { X, Trophy } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ROUNDS, TOTAL_ROUNDS, type Card, type GameView } from '@engine';
 import { ArcadeButton } from './ArcadeButton';
+import { ModList } from './Frenetic';
 import { PlayingCard } from './PlayingCard';
 import { Avatar } from './Table';
 
@@ -72,16 +73,21 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
         </div>
         <div className="text-[14px] leading-snug space-y-2 text-white/85">
           <h3 className="font-pixel text-[16px] text-white/70">REGLAS CLAVE</h3>
-          <p><b className="text-[#f5c542]">Trío:</b> 3+ cartas del mismo valor. Máx. 1 Joker por cada 2 naturales.</p>
+          <p><b className="text-[#f5c542]">Trío:</b> 3+ cartas del mismo valor. Basta con 1 natural: un 6 + 2 Jokers son tres seises. El Joker de un trío no se puede robar.</p>
           <p><b className="text-[#f5c542]">Escalera:</b> 4+ consecutivas del mismo palo. As abajo (A-2-3-4) o arriba (J-Q-K-A), sin dar la vuelta. Nunca 2 Jokers seguidos.</p>
           <p><b className="text-[#f5c542]">Comodines:</b> solo los Jokers (el 2 es una carta normal).</p>
           <p><b className="text-[#f5c542]">Turnos:</b> se juega en sentido contrario a las agujas del reloj (el siguiente es el de tu derecha).</p>
-          <p><b className="text-[#f5c542]">¡PUEDO!:</b> tras cada descarte, los demás tienen 7 s para pedir la carta: se la llevan + 1 de castigo y el turno sigue con quien tocaba. Si varios la piden, gana el más cercano en el orden de juego. Al jugador del turno la carta no se le caduca: puede cogerla del pozo (sin castigo) en cualquier momento de su robo.</p>
+          <p><b className="text-[#f5c542]">¡PUEDO!:</b> tras cada descarte, los demás tienen 7 s para pedir la carta: se la llevan + 1 de castigo y el turno sigue con quien tocaba. El jugador del turno tiene prioridad: mientras no pase, nadie se la puede quitar (¡COGER! la toma sin castigo). Si varios piden ¡PUEDO!, al acabar los 7 s gana el más cercano en el orden de juego, no el más rápido. Si nadie la pide, al jugador del turno no se le caduca durante su robo.</p>
           <p><b className="text-[#f5c542]">Bajar:</b> exactamente la jugada de la ronda. Después puedes meter cartas en cualquier combinación y cambiar el Joker de una escalera por la carta natural que sustituye.</p>
           <p><b className="text-[#f5c542]">Ronda 7:</b> no se cierra descartando. Solo puedes bajar cuando tengas TODAS tus cartas ligadas, y las bajas todas a la vez sin que te sobre ninguna.</p>
           <h3 className="font-pixel text-[16px] text-white/70 pt-1">CONTROLES</h3>
           <p className="text-white/70">Clic en carta = seleccionar · Arrastrar = reordenar · Clic en mazo/pozo = robar · BAJAR JUGADA = vas rellenando los huecos (Trío 1, Trío 2, Escalera 1…) seleccionando cartas y pulsando CONFIRMAR · METER CARTAS (o clic en una combinación con cartas seleccionadas) = añadirlas o cambiar un Joker · Pasa el ratón por las jugadas de los rivales para verlas en grande.</p>
         </div>
+        <details className="col-span-2 border-t border-white/15 pt-3">
+          <summary className="font-pixel text-[16px] text-[#c79bff] cursor-pointer select-none">⚡ MODO FRENÉTICO · los 52 modificadores</summary>
+          <p className="text-[14px] text-white/70 my-2">En cada ronda sale uno al azar (sin repetirse) y se anuncia al empezar. 🍀 ayuda · ⚡ caos · 🔥 difícil.</p>
+          <ModList />
+        </details>
       </div>
     </Modal>
   );

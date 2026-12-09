@@ -4,6 +4,8 @@
 //  y la Edge Function de Supabase (modo online, autoritativo).
 // ─────────────────────────────────────────────────────────────
 
+import type { ModId } from './modifiers.ts';
+
 export type Suit = 'S' | 'H' | 'D' | 'C' | 'X'; // X = Joker
 export type Rank = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 0; // 1 = As, 0 = Joker
 
@@ -27,17 +29,26 @@ export interface Meld {
   ownerId: string;
   type: MeldType;
   suit?: Suit; // escaleras
+  /** escaleras de color (modo Frenético) */
+  color?: 'R' | 'B';
+  /** escalera brasileña: la posición v es roja si v % 2 === alt */
+  alt?: 0 | 1;
   rank?: Rank; // tríos
   slots: MeldSlot[]; // en escaleras: ordenado ascendente por value
 }
 
-export type Phase = 'draw' | 'play' | 'window' | 'roundEnd' | 'gameOver';
+export type Phase = 'gift' | 'draw' | 'play' | 'window' | 'lastBreath' | 'roundEnd' | 'gameOver';
 
 export interface PuedoWindow {
   discarderId: string;
   nextId: string; // jugador al que le toca: su "coger" es robo normal
   card: Card;
   deadline: number; // epoch ms
+  durationMs?: number;
+  /** "Turno doble": primer descarte, el turno sigue siendo del mismo jugador */
+  sameTurn?: boolean;
+  /** "¡PUEDO! Subasta": cartas de castigo que acepta cada uno */
+  bids?: Record<string, number>;
   claims: string[]; // jugadores que pulsaron ¡PUEDO! / COGER
   passes: string[];
 }
@@ -90,6 +101,27 @@ export interface GameState {
   reshuffles: number;
   /** cartas robadas en el turno actual (para auto-jugar si alguien se desconecta) */
   lastDrawnId: string | null;
+  /** Modo Frenético: modificador de cada ronda (null = partida normal) */
+  mods?: (ModId | null)[] | null;
+  /** palo elegido para "Palo maldito" */
+  modSuit?: Suit | null;
+  /** "Regalo envenenado": cartas elegidas por cada jugador */
+  gifts?: Record<string, string[]> | null;
+  /** veces que cada jugador ha cantado ¡PUEDO! en la ronda ("Cupo limitado") */
+  puedoUsed?: Record<string, number>;
+  /** "Mazo invertido": última carta robada del mazo, enseñada a todos */
+  reveal?: { card: Card; playerId: string; at: number } | null;
+  /** "Cartas doradas" */
+  golden?: string[] | null;
+  /** "Pozo explosivo": descartes seguidos sin que nadie coja del pozo */
+  pileRun?: number;
+  /** "Turno doble": 0 = primera mitad del turno, 1 = segunda */
+  subTurn?: number;
+  /** "Último suspiro": cierre pendiente de contar */
+  lastBreath?: { closerId: string; bonus: boolean; done: string[] } | null;
+  /** "Todos abajo": primer jugador en bajar y puntos acumulados */
+  firstDown?: string | null;
+  extraPts?: Record<string, number>;
 }
 
 // ── Acciones ────────────────────────────────────────────────
@@ -100,8 +132,10 @@ export type Action =
   | { type: 'attach'; meldId: string; cardIds: string[] }
   | { type: 'swapJoker'; meldId: string; cardId: string }
   | { type: 'discard'; cardId: string }
-  | { type: 'puedo' } // también "COGER" del jugador siguiente
+  | { type: 'puedo'; bid?: number } // también "COGER" del jugador siguiente
   | { type: 'pass' }
+  | { type: 'gift'; cardIds: string[] }
+  | { type: 'attachMany'; items: { meldId: string; cardIds: string[] }[] }
   | { type: 'nextRound' }
   | { type: 'tick' };
 
@@ -132,10 +166,29 @@ export interface GameView {
   melds: Meld[];
   window: PuedoWindow | null;
   turnDeadline: number | null;
+  turnTimeoutMs?: number | null;
   log: LogEntry[];
   results: RoundResult[];
   serverNow: number;
   decks: number;
+  /** Modo Frenético */
+  frenetic?: boolean;
+  /** modificadores ya anunciados (hasta la ronda actual) */
+  mods?: (ModId | null)[];
+  mod?: ModId | null;
+  modSuit?: Suit | null;
+  gift?: { done: string[]; mine: string[] | null } | null;
+  /** "Mazo revelado": carta de arriba del mazo */
+  deckTop?: Card | null;
+  reveal?: { card: Card; playerId: string; at: number } | null;
+  /** ¡PUEDO! que me quedan en la ronda ("Cupo limitado"); null = sin límite */
+  puedoLeft?: number | null;
+  golden?: string[];
+  pileRun?: number;
+  subTurn?: number;
+  lastBreath?: { closerId: string; done: string[] } | null;
+  /** puntos extra acumulados en la ronda ("Pedir sale caro", "Todos abajo") */
+  extraPts?: Record<string, number>;
 }
 
 export interface ActionResult {
@@ -156,4 +209,5 @@ export type GameEvent =
   | 'joker'
   | 'roundEnd'
   | 'gameOver'
-  | 'window';
+  | 'window'
+  | 'gift';

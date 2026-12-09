@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import type { ReactNode } from 'react';
 import { Music, Volume2, VolumeX } from 'lucide-react';
 import { Modal } from './Modals';
-import { BACKS, backUrl, setPrefs, usePrefs } from '../lib/prefs';
+import { BACKS, TABLES, backUrl, setPrefs, usePrefs } from '../lib/prefs';
 import { sfx } from '../lib/audio';
 
 function Toggle({ on, onChange, label, icon }: { on: boolean; onChange: (v: boolean) => void; label: string; icon: ReactNode }) {
@@ -42,6 +42,23 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
                 <img src={backUrl(b.id)} alt={b.name} className="w-full h-full object-cover scale-[1.05]" draggable={false} />
               </motion.div>
               <span className={`text-[13px] leading-tight text-center ${sel ? 'text-[#f5c542] font-semibold' : 'text-white/70 group-hover:text-white'}`}>{b.name}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <h3 className="font-pixel text-[16px] text-[#5df08f] mb-2">FONDO DE LA MESA</h3>
+      <div className="grid grid-cols-6 gap-2.5 mb-5">
+        {TABLES.map((b) => {
+          const sel = prefs.table === b.id;
+          return (
+            <button key={b.id} onClick={() => { setPrefs({ table: b.id }); sfx.play('select'); }} className="flex flex-col items-center gap-1 group">
+              <motion.div whileHover={{ y: -3 }}
+                className={`w-full aspect-video rounded-md overflow-hidden border-2 border-[#1d2440] ${sel ? 'outline outline-[3px] outline-offset-2 outline-[#f5c542]' : ''}`}
+                style={{ boxShadow: '3px 4px 0 rgba(0,0,0,.45)' }}>
+                <img src={`/tables/thumbs/${b.id}.webp`} alt={b.name} className="w-full h-full object-cover" draggable={false} />
+              </motion.div>
+              <span className={`text-[12px] leading-tight text-center ${sel ? 'text-[#f5c542] font-semibold' : 'text-white/70 group-hover:text-white'}`}>{b.name}</span>
             </button>
           );
         })}

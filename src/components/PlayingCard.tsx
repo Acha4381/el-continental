@@ -1,7 +1,10 @@
 import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { RANK_LABEL, isJoker, type Card } from '@engine';
-import type { MouseEvent } from 'react';
+import { createContext, useContext, type MouseEvent } from 'react';
 import { backUrl, usePrefs } from '../lib/prefs';
+
+/** "Cartas doradas" (modo Frenético): ids de las cartas que brillan */
+export const GoldenCtx = createContext<Set<string>>(new Set());
 
 /** Reverso elegido por el jugador en Ajustes */
 function CardBack() {
@@ -38,6 +41,8 @@ interface Props {
 /** Carta: sombra dura, inclinación 3D al pasar el ratón, Joker holográfico. Arte 100% propio. */
 export function PlayingCard({ card, size = 'md', faceDown, selected, dim, tilt = true, highlight, asValue, idle, onClick, className = '' }: Props) {
   const d = CARD_DIM[size];
+  const goldSet = useContext(GoldenCtx);
+  const golden = !faceDown && !!card && goldSet.has(card.id);
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
   const rx = useSpring(useTransform(my, [-0.5, 0.5], [14, -14]), { stiffness: 300, damping: 20 });
@@ -76,7 +81,9 @@ export function PlayingCard({ card, size = 'md', faceDown, selected, dim, tilt =
           borderRadius: d.r,
           boxShadow: highlight && !selected
             ? `0 0 0 3px #5ed2ff, ${shadow}px ${shadow}px 0 rgba(0,0,0,.5)`
-            : `${shadow}px ${shadow + 1}px 0 rgba(0,0,0,.45)`,
+            : golden
+              ? `0 0 0 3px #f5c542, 0 0 18px 4px rgba(245,197,66,.75), ${shadow}px ${shadow + 1}px 0 rgba(0,0,0,.45)`
+              : `${shadow}px ${shadow + 1}px 0 rgba(0,0,0,.45)`,
           outline: selected ? '3px dashed #f5c542' : undefined,
           outlineOffset: selected ? 3 : undefined,
         }}
@@ -93,6 +100,7 @@ export function PlayingCard({ card, size = 'md', faceDown, selected, dim, tilt =
         ) : (
           <Face card={card} size={size} />
         )}
+        {golden && <div className="pointer-events-none absolute inset-0 gold-shine" />}
         {tilt && !faceDown && <motion.div className="pointer-events-none absolute inset-0" style={{ background: shine }} />}
       </motion.div>
     </div>

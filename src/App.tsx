@@ -3,20 +3,38 @@ import { MainMenu, type JoinResult } from './screens/MainMenu';
 import { Lobby } from './screens/Lobby';
 import { GameScreen } from './screens/GameScreen';
 import { CRTOverlay } from './components/ShaderBackground';
+import { TableBackground, TableFrame } from './components/TableBackground';
 import { Toasts, type ToastItem } from './components/Modals';
 import { useLocalGame, useOnlineGame } from './hooks/useGameController';
 import { ensureSession, onlineEnabled } from './lib/supabase';
 
 type Screen =
   | { kind: 'menu' }
-  | { kind: 'solo'; bots: number; turnSec: number; key: number }
+  | { kind: 'solo'; bots: number; turnSec: number; frenetic: boolean; key: number }
   | { kind: 'lobby'; roomId: string; code: string; uid: string }
   | { kind: 'online'; roomId: string; code: string; uid: string };
 
 const NICK_KEY = 'continental.nick';
 const ROOM_KEY = 'continental.room';
 
+/** ?fondo=madera muestra solo ese fondo (para ver los fondos y sacar miniaturas). */
+const PREVIEW_BG = new URLSearchParams(window.location.search).get('fondo');
+
 export default function App() {
+  if (PREVIEW_BG) return <BgPreview id={PREVIEW_BG} />;
+  return <MainApp />;
+}
+
+function BgPreview({ id }: { id: string }) {
+  return (
+    <div className="h-full relative">
+      <TableBackground round={1} forceId={id} />
+      <div className="absolute inset-0"><TableFrame forceId={id} /></div>
+    </div>
+  );
+}
+
+function MainApp() {
   const [nickname, setNick] = useState(() => localStorage.getItem(NICK_KEY) ?? '');
   const [screen, setScreen] = useState<Screen>({ kind: 'menu' });
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -60,12 +78,12 @@ export default function App() {
         <MainMenu
           nickname={nickname}
           setNickname={setNickname}
-          onSolo={(bots, turnSec) => setScreen({ kind: 'solo', bots, turnSec, key: Date.now() })}
+          onSolo={(bots, turnSec, frenetic) => setScreen({ kind: 'solo', bots, turnSec, frenetic, key: Date.now() })}
           onJoined={onJoined}
           toast={toast}
         />
       )}
-      {screen.kind === 'solo' && <SoloGame key={screen.key} nickname={nickname} bots={screen.bots} turnSec={screen.turnSec} onExit={goMenu} toast={toast} />}
+      {screen.kind === 'solo' && <SoloGame key={screen.key} nickname={nickname} bots={screen.bots} turnSec={screen.turnSec} frenetic={screen.frenetic} onExit={goMenu} toast={toast} />}
       {screen.kind === 'lobby' && (
         <Lobby
           roomId={screen.roomId}
@@ -85,10 +103,10 @@ export default function App() {
   );
 }
 
-function SoloGame({ nickname, bots, turnSec, onExit, toast }: { nickname: string; bots: number; turnSec: number; onExit: () => void; toast: (t: string, k?: ToastItem['kind']) => void }) {
+function SoloGame({ nickname, bots, turnSec, frenetic, onExit, toast }: { nickname: string; bots: number; turnSec: number; frenetic: boolean; onExit: () => void; toast: (t: string, k?: ToastItem['kind']) => void }) {
   // ?seed=123 en la URL → reparto reproducible (útil para probar)
   const seed = Number(new URLSearchParams(window.location.search).get('seed')) || undefined;
-  const ctrl = useLocalGame(nickname.trim() || 'Tú', bots, seed, turnSec > 0 ? turnSec * 1000 : null);
+  const ctrl = useLocalGame(nickname.trim() || 'Tú', bots, seed, turnSec > 0 ? turnSec * 1000 : null, frenetic || new URLSearchParams(window.location.search).has('frenetico'));
   return <GameScreen ctrl={ctrl} onExit={onExit} toast={toast} />;
 }
 

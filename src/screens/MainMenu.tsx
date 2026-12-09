@@ -6,6 +6,7 @@ import { ArcadeButton } from '../components/ArcadeButton';
 import { PlayingCard } from '../components/PlayingCard';
 import { HelpModal } from '../components/Modals';
 import { TurnTimePicker } from '../components/TurnTimePicker';
+import { FreneticToggle } from '../components/Frenetic';
 import { SettingsModal } from '../components/SettingsModal';
 import { ShaderBackground } from '../components/ShaderBackground';
 import { onlineEnabled, rpc, ensureSession, type PublicRoom } from '../lib/supabase';
@@ -16,7 +17,7 @@ export type JoinResult = { room_id: string; code: string };
 interface Props {
   nickname: string;
   setNickname: (n: string) => void;
-  onSolo: (bots: number, turnSec: number) => void;
+  onSolo: (bots: number, turnSec: number, frenetic: boolean) => void;
   onJoined: (r: JoinResult, uid: string) => void;
   toast: (text: string, kind?: 'error' | 'info' | 'ok') => void;
 }
@@ -35,6 +36,7 @@ export function MainMenu({ nickname, setNickname, onSolo, onJoined, toast }: Pro
   const [tab, setTab] = useState<Tab>(onlineEnabled ? 'public' : 'solo');
   const [bots, setBots] = useState(3);
   const [soloTurn, setSoloTurn] = useState(0);
+  const [soloFrenetic, setSoloFrenetic] = useState(false);
   const [rooms, setRooms] = useState<PublicRoom[]>([]);
   const [loading, setLoading] = useState(false);
   const [code, setCode] = useState('');
@@ -246,7 +248,8 @@ export function MainMenu({ nickname, setNickname, onSolo, onJoined, toast }: Pro
               {bots + 1} jugadores · {Math.ceil((bots + 1) / 2)} baraja(s) · {Math.ceil((bots + 1) / 2) * 54} cartas
             </div>
             <TurnTimePicker value={soloTurn} onChange={setSoloTurn} />
-            <ArcadeButton color="orange" size="lg" onClick={() => { if (!needNick()) onSolo(bots, soloTurn); }}>
+            <FreneticToggle value={soloFrenetic} onChange={setSoloFrenetic} />
+            <ArcadeButton color="orange" size="lg" onClick={() => { if (!needNick()) onSolo(bots, soloTurn, soloFrenetic); }}>
               <Bot size={16} /> Jugar ya
             </ArcadeButton>
           </div>

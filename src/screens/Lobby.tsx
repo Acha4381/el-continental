@@ -6,6 +6,7 @@ import { decksForPlayers, MAX_PLAYERS, MIN_PLAYERS } from '@engine';
 import { ArcadeButton } from '../components/ArcadeButton';
 import { Avatar } from '../components/Table';
 import { TurnTimePicker } from '../components/TurnTimePicker';
+import { FreneticToggle } from '../components/Frenetic';
 import { ShaderBackground } from '../components/ShaderBackground';
 import { gameAction, rpc, supabase, type PlayerRow, type RoomRow } from '../lib/supabase';
 import { sfx } from '../lib/audio';
@@ -29,7 +30,7 @@ export function Lobby({ roomId, uid, nickname, onStarted, onLeave, toast }: Prop
   const load = useCallback(async () => {
     if (!supabase) return;
     const [{ data: r }, { data: p }] = await Promise.all([
-      supabase.from('rooms').select('id, code, is_public, host_id, status, turn_seconds').eq('id', roomId).maybeSingle(),
+      supabase.from('rooms').select('id, code, is_public, host_id, status, turn_seconds, frenetic').eq('id', roomId).maybeSingle(),
       supabase.from('room_players').select('room_id, user_id, nickname, seat').eq('room_id', roomId).order('seat'),
     ]);
     if (!r) {
@@ -96,6 +97,18 @@ export function Lobby({ roomId, uid, nickname, onStarted, onLeave, toast }: Prop
     setRoom({ ...room, turn_seconds: sec }); // optimista
     try {
       await rpc('set_room_settings', { p_room: roomId, p_turn_seconds: sec });
+      await chRef.current?.send({ type: 'broadcast', event: 'refresh', payload: {} });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'No se pudo guardar', 'error');
+      void load();
+    }
+  };
+
+  const setFrenetic = async (v: boolean) => {
+    if (!room) return;
+    setRoom({ ...room, frenetic: v }); // optimista
+    try {
+      await rpc('set_room_mode', { p_room: roomId, p_frenetic: v });
       await chRef.current?.send({ type: 'broadcast', event: 'refresh', payload: {} });
     } catch (e) {
       toast(e instanceof Error ? e.message : 'No se pudo guardar', 'error');
@@ -174,6 +187,8 @@ export function Lobby({ roomId, uid, nickname, onStarted, onLeave, toast }: Prop
             <div className="text-[13px] text-white/50 mt-1">Si se agota el tiempo, el juego roba y descarta automáticamente por ese jugador.</div>
           )}
         </div>
+
+        <FreneticToggle value={!!room?.frenetic} onChange={isHost ? (v) => void setFrenetic(v) : undefined} disabled={!isHost} />
 
         <div className="flex gap-3">
           <ArcadeButton color="gray" onClick={leave}><LogOut size={14} />Salir</ArcadeButton>
