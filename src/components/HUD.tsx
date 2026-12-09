@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LogOut, Volume2, VolumeX, WifiOff, Check, Settings } from 'lucide-react';
 import { SettingsModal } from './SettingsModal';
 import { ruleFor, partialContract, TOTAL_ROUNDS, type GameView } from '@engine';
-import { sfx } from '../lib/audio';
+import { setPrefs, usePrefs } from '../lib/prefs';
 
 const LOG_COLOR: Record<string, string> = {
   puedo: 'text-[#ffd35e]',
@@ -41,9 +41,8 @@ export function HUD({
   const rule = ruleFor(view.round);
   const me = view.players.find((p) => p.id === view.meId);
   const meIdx = view.players.findIndex((p) => p.id === view.meId);
-  const [muted, setMuted] = useState(sfx.muted);
+  const { muted } = usePrefs();
   const [settings, setSettings] = useState(false);
-  useEffect(() => sfx.onMute(setMuted), []);
 
   const progress = useMemo(
     () => (me?.laidDown ? { trios: rule.trios, escaleras: rule.escaleras } : partialContract(view.hand, rule.trios, rule.escaleras)),
@@ -69,7 +68,7 @@ export function HUD({
   }, [view.log.length, view.log[view.log.length - 1]?.t, myTurn]);
 
   return (
-    <aside className="side-rail w-[310px] shrink-0 h-full flex flex-col gap-3 p-3">
+    <aside className="side-rail w-[310px] shrink-0 h-full flex flex-col gap-3 p-3 overflow-y-auto scroll-thin">
       {/* Logo */}
       <img src="/logo-continental.png" alt="El Continental" className="w-full rounded-xl select-none pointer-events-none" draggable={false} />
 
@@ -117,6 +116,7 @@ export function HUD({
                 {displayName(p.name, p.isBot, isMe)}:
               </span>
               {off && <WifiOff size={13} className="text-chip-red shrink-0" />}
+              {!p.connected && !p.isBot && <span className="text-[11px] px-1 rounded bg-[#8a4fd8] text-white shrink-0" title="Se ha ido: juega una IA hasta que vuelva">IA</span>}
               {p.laidDown && <Check size={15} strokeWidth={3.5} className={medal ? medal.text : 'text-[#7ee0a8]'} />}
               <span className={`text-[21px] font-bold leading-none shrink-0 w-[68px] text-right ${medal ? medal.text : 'text-white'}`}>
                 {p.score} <span className="text-[14px] opacity-80">PTS</span>
@@ -127,7 +127,7 @@ export function HUD({
       </div>
 
       {/* Registro */}
-      <div className="side-panel side-log p-2 flex-1 min-h-[90px] flex flex-col">
+      <div className="side-panel side-log p-2 flex-1 min-h-[70px] flex flex-col">
         <div ref={logRef} className="flex-1 overflow-y-auto scroll-thin pr-1 text-[14px] font-semibold uppercase tracking-wide leading-[1.25] space-y-0.5">
           {view.log.map((l, i) => (
             <div key={`${l.t}-${i}`} className={LOG_COLOR[l.kind ?? 'info']}>{l.text}</div>
@@ -140,7 +140,7 @@ export function HUD({
         <button onClick={() => setSettings(true)} className="side-panel flex-1 py-2 flex items-center justify-center gap-2 hover:brightness-125 text-[15px] font-semibold tracking-wide" title="Ajustes: reverso y sonido">
           <Settings size={18} /> AJUSTES
         </button>
-        <button onClick={() => sfx.setMuted(!muted)} className="side-panel w-12 py-2 grid place-items-center hover:brightness-125" title="Activar / desactivar efectos">
+        <button onClick={() => setPrefs({ muted: !muted })} className={`side-panel w-12 py-2 grid place-items-center hover:brightness-125 ${muted ? 'text-[#ff7a85]' : ''}`} title={muted ? 'Activar sonido' : 'Silenciar todo'}>
           {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
         </button>
         <button onClick={onLeave} className="side-panel w-12 py-2 grid place-items-center hover:brightness-125 text-[#ff7a85]" title="Salir">

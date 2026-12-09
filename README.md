@@ -103,8 +103,8 @@ GameScreen ─── functions.invoke ───────▶  Edge Function "g
 | Robar | Clic en el **mazo** o en el **pozo** (si la carta del pozo está viva) |
 | Seleccionar / reordenar | Clic en la carta / arrástrala dentro del abanico |
 | Bajar jugada | Pulsa **Bajar jugada**: en la zona *Combinaciones en mesa* aparecen los huecos que pide la ronda (Trío 1, Trío 2, Escalera 1…). Selecciona las cartas de cada uno y pulsa **Confirmar**, o toca el hueco. Si tocas un hueco ya lleno, sus cartas vuelven a la mano. **Ayuda** los rellena automáticamente. Con todos llenos, pulsa **¡Bajar jugada!** |
-| Apoyar / cambiar Joker | Selecciona las cartas y haz clic en la combinación de la mesa (se ilumina si encajan), o pulsa **Apoyar / Cambiar Joker** para que se coloquen solas |
-| ¡PUEDO! | Barra de 4 s en el centro con **¡PUEDO!** / **Pasar** (si eres el siguiente, el botón dice **¡LA COJO!**: es tu robo normal) |
+| Meter cartas | Selecciona las cartas y haz clic en la combinación de la mesa (se ilumina si encajan), o pulsa **Apoyar / Cambiar Joker** para que se coloquen solas |
+| ¡PUEDO! | Botón dorado con barra de 7 s y cuadrado rojo **PASAR** a su derecha. Si te toca a ti, toca el pozo para coger la carta |
 | Guía | Botón **?** |
 | Ajustes | Botón **Ajustes** (menú y barra lateral): cada jugador elige el **reverso** de las cartas que ve (14 diseños), activa o desactiva los **efectos** y la **música** y regula el volumen. Se guarda en su navegador |
 | Tiempo por turno | El anfitrión lo elige en la sala de espera (30, 60, 90, 120 o 180 s, o sin límite). En Solo se elige en el menú. Si se agota, el juego roba y descarta automáticamente por ese jugador |
@@ -120,13 +120,14 @@ Añade `?seed=123` a la URL para repetir siempre el mismo reparto en modo Solo.
 - **Tríos:** 3 o más cartas del mismo valor, con como máximo 1 Joker por cada 2 naturales. **Escaleras:** 4 o más cartas consecutivas del mismo palo, con el As bajo o alto pero sin dar la vuelta, y nunca 2 Jokers seguidos. Solo los Jokers son comodines.
 - **Bajada:** exactamente las combinaciones de la jugada de la ronda, aunque cada una puede tener más cartas del mínimo. Después se puede apoyar en cualquier combinación de la mesa y cambiar el Joker de una escalera por la carta natural exacta. Solo se apoya tras haber bajado.
 - **Ronda 7:** el jugador roba siempre primero. No existe el cierre por descarte. Solo se puede bajar cuando **todas** las cartas de la mano están ligadas en las 3 escaleras, y se bajan todas a la vez sin que sobre ninguna (bonificación de −70).
-- **¡PUEDO!:** ventana de 4 s tras cada descarte, que se cierra antes si todos responden.
-  - Si el siguiente jugador la coge, es su robo normal.
-  - Si la pide otro, gana el más cercano en sentido horario: se lleva la carta y 1 de castigo, y el turno vuelve al jugador que tocaba, que roba del mazo.
-  - Si nadie la quiere, la carta queda muerta y el siguiente roba del mazo.
-  - Se puede usar sin límite, antes y después de bajar.
+- **Orden de juego:** en sentido contrario a las agujas del reloj (el siguiente se sienta a tu derecha).
+- **¡PUEDO!:** tras cada descarte, los demás (menos quien descarta y quien tiene el turno) tienen **7 s** para pedir la carta.
+  - El que la pide se la lleva + 1 carta de castigo y el turno sigue con quien tocaba, que roba del mazo. Si varios la piden, gana el más cercano en el orden de juego.
+  - Al jugador del turno la carta **no se le caduca**: puede cogerla del pozo como robo normal (sin castigo) en cuanto quiera, incluso antes de que acaben los 7 s.
+  - Con 2 jugadores no hay ventana: el descarte pasa directamente al otro.
+- **Jugadores que se van (online):** si alguien deja de estar conectado más de 25 s, una IA juega por él hasta que vuelva (se ve la etiqueta **IA**).
 - **Inicio de ronda:** se destapa una carta en el pozo que el primer jugador puede coger.
-- **Puntuación:** del 2 al 9 valen 5; 10, J, Q y K valen 10; el As 20; el Joker 50. Cerrar descartando suma 0 y cerrar sin descartar resta de −10 a −70 según la ronda. Gana quien tenga menos puntos tras la ronda 7.
+- **Puntuación:** del 2 al 9 valen su número; 10, J, Q y K valen 10; el As 20; el Joker 50. Cerrar descartando suma 0 y cerrar sin descartar resta de −10 a −70 según la ronda. Gana quien tenga menos puntos tras la ronda 7.
 - **Mazo agotado:** el montón de cartas descartadas (salvo la cima) se baraja como mazo nuevo un **máximo de 2 veces** por ronda. Si vuelve a agotarse, la ronda termina sin cierre y todos suman sus cartas.
 - **Joker en escalera:** si sobra un Joker al bajar, se coloca en el extremo alto (o en el bajo si arriba no cabe).
 

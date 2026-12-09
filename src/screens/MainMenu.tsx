@@ -99,7 +99,7 @@ export function MainMenu({ nickname, setNickname, onSolo, onJoined, toast }: Pro
     });
 
   return (
-    <div className="h-full w-full flex flex-col items-center justify-center gap-6 relative overflow-hidden">
+    <div className="h-full w-full flex flex-col items-center justify-center gap-[min(1.5rem,2.5vh)] relative overflow-x-hidden overflow-y-auto py-3">
       <ShaderBackground round={0} />
 
       {/* cartas flotantes decorativas */}
@@ -129,7 +129,7 @@ export function MainMenu({ nickname, setNickname, onSolo, onJoined, toast }: Pro
         initial={{ scale: 0.5, opacity: 0 }}
         animate={{ scale: 1, opacity: 1, rotate: [-1.5, 1.5, -1.5] }}
         transition={{ rotate: { repeat: Infinity, duration: 6, ease: 'easeInOut' }, default: { type: 'spring', stiffness: 160 } }}
-        className="w-[440px] rounded-2xl z-10 select-none drop-shadow-[0_10px_20px_rgba(0,0,0,.6)]"
+        className="w-auto h-[min(24vh,200px)] rounded-2xl z-10 select-none drop-shadow-[0_10px_20px_rgba(0,0,0,.6)]"
       />
       <p className="text-[20px] font-semibold tracking-wide text-white/85 -mt-2 z-10">7 rondas · 2–8 jugadores · ¡PUEDO!</p>
 
@@ -206,13 +206,29 @@ export function MainMenu({ nickname, setNickname, onSolo, onJoined, toast }: Pro
                 </button>
               ))}
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
-                placeholder={privMode === 'create' ? 'Código (opcional)' : 'Código (ej. ABCD)'}
-                className="bg-black/50 border-2 border-ink-600 rounded-md px-3 py-1.5 text-[19px] tracking-widest outline-none focus:border-[#f5c542] uppercase" />
-              <input value={password} type="password" onChange={(e) => setPassword(e.target.value)} placeholder="Contraseña"
-                className="bg-black/50 border-2 border-ink-600 rounded-md px-3 py-1.5 text-[19px] outline-none focus:border-[#f5c542]" />
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="text-[14px] font-semibold text-white/80">
+                  CÓDIGO DE SALA {privMode === 'create' && <span className="text-white/50 font-normal">(opcional)</span>}
+                </span>
+                <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
+                  placeholder={privMode === 'create' ? 'p. ej. AMIGOS' : 'p. ej. ABCD'}
+                  className="bg-black/50 border-2 border-ink-600 rounded-md px-3 py-2 text-[19px] tracking-widest outline-none focus:border-[#f5c542] uppercase" />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[14px] font-semibold text-white/80">
+                  CONTRASEÑA {privMode === 'create' && <span className="text-[#f5c542] font-normal">(obligatoria, mín. 3)</span>}
+                </span>
+                <input value={password} type="text" autoComplete="off" onChange={(e) => setPassword(e.target.value)}
+                  placeholder={privMode === 'create' ? 'Inventa una contraseña' : 'La que te han pasado'}
+                  className={`bg-black/50 border-2 rounded-md px-3 py-2 text-[19px] outline-none focus:border-[#f5c542] ${privMode === 'create' && password.length < 3 ? 'border-[#f5c542]/60' : 'border-ink-600'}`} />
+              </label>
             </div>
+            <p className="text-[14px] text-white/60 -mt-1 leading-tight">
+              {privMode === 'create'
+                ? 'Pasa el código y la contraseña a tus amigos para que entren en "Privada → Unirse".'
+                : 'Escribe el código y la contraseña que te ha pasado quien creó la sala.'}
+            </p>
             <ArcadeButton color="purple" size="lg" onClick={privateGo} disabled={loading}>
               <Lock size={16} /> {privMode === 'create' ? 'Crear sala privada' : 'Entrar en la sala'}
             </ArcadeButton>

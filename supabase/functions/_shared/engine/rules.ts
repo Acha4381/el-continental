@@ -18,7 +18,7 @@ export const ROUNDS: RoundRule[] = [
 ];
 
 export const TOTAL_ROUNDS = 7;
-export const PUEDO_WINDOW_MS = 4000;
+export const PUEDO_WINDOW_MS = 7000;
 export const TURN_TIMEOUT_MS = 90_000; // valor por defecto online
 /** Opciones de tiempo por turno que puede elegir el anfitrión (segundos; 0 = sin límite) */
 export const TURN_OPTIONS = [30, 60, 90, 120, 180, 0] as const;

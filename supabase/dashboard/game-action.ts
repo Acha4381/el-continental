@@ -34,7 +34,7 @@ function cardPoints(c) {
   if (isJoker(c)) return 50;
   if (c.rank === 1) return 20;
   if (c.rank >= 10) return 10;
-  return 5;
+  return c.rank;
 }
 var handPoints = (hand) => hand.reduce((s, c) => s + cardPoints(c), 0);
 var decksForPlayers = (n) => Math.max(1, Math.ceil(n / 2));
@@ -79,7 +79,7 @@ var ROUNDS = [
   { round: 7, trios: 0, escaleras: 3, cards: 13, bonus: -70, label: "3 Escaleras (bajada total)" }
 ];
 var TOTAL_ROUNDS = 7;
-var PUEDO_WINDOW_MS = 4e3;
+var PUEDO_WINDOW_MS = 7e3;
 var MIN_PLAYERS = 2;
 var ruleFor = (round) => ROUNDS[Math.min(Math.max(round, 1), 7) - 1];
 
@@ -205,6 +205,226 @@ function swapJoker(meld, card) {
   const joker = slots[idx].card;
   slots[idx] = { card, value: slots[idx].value };
   return { meld: { ...meld, slots }, joker };
+}
+function makePool(cards) {
+  const p = { jokers: [], byKey: /* @__PURE__ */ new Map() };
+  for (const c of cards) {
+    if (isJoker(c)) p.jokers.push(c);
+    else {
+      const k = `${c.suit}${c.rank}`;
+      if (!p.byKey.has(k)) p.byKey.set(k, []);
+      p.byKey.get(k).push(c);
+    }
+  }
+  return p;
+}
+var rankCount = (p, rank) => {
+  let n = 0;
+  for (const s of ["S", "H", "D", "C"]) n += p.byKey.get(`${s}${rank}`)?.length ?? 0;
+  return n;
+};
+function takeRank(p, rank, n) {
+  const out = [];
+  for (const s of ["S", "H", "D", "C"]) {
+    const arr = p.byKey.get(`${s}${rank}`);
+    while (arr && arr.length && out.length < n) out.push(arr.pop());
+  }
+  if (out.length < n) {
+    giveBack(p, out);
+    return null;
+  }
+  return out;
+}
+function giveBack(p, cards) {
+  for (const c of cards) {
+    if (isJoker(c)) p.jokers.push(c);
+    else p.byKey.get(`${c.suit}${c.rank}`).push(c);
+  }
+}
+function trioSpecs(p) {
+  const out = [];
+  for (let r = 1; r <= 13; r++) {
+    const n = rankCount(p, r);
+    if (n >= 3) out.push({ kind: "trio", rank: r, nat: 3, jok: 0 });
+    if (n >= 2) out.push({ kind: "trio", rank: r, nat: 2, jok: 1 });
+  }
+  return out.sort((a, b) => a.jok - b.jok);
+}
+function escSpecs(p, minLen = 4, maxLen = 4) {
+  const out = [];
+  const jokers = p.jokers.length;
+  for (const suit of ["S", "H", "D", "C"]) {
+    const has = (v) => (p.byKey.get(`${suit}${v === 14 ? 1 : v}`)?.length ?? 0) > 0;
+    for (let len = minLen; len <= maxLen; len++) {
+      for (let lo = 1; lo + len - 1 <= 14; lo++) {
+        const values = [];
+        let jk = 0;
+        let ok = true;
+        let nat = 0;
+        for (let v = lo; v < lo + len; v++) {
+          if (has(v)) {
+            values.push(v);
+            nat++;
+          } else {
+            if (values.length && values[values.length - 1] === null) {
+              ok = false;
+              break;
+            }
+            values.push(null);
+            jk++;
+          }
+        }
+        if (!ok || jk > jokers || nat < 2) continue;
+        if (values.includes(1) && values.includes(14)) continue;
+        out.push({ kind: "esc", suit, jok: jk, values });
+      }
+    }
+  }
+  return out.sort((a, b) => a.jok - b.jok);
+}
+function takeSpec(p, s) {
+  if (p.jokers.length < s.jok) return null;
+  let cards = [];
+  if (s.kind === "trio") {
+    const nat = takeRank(p, s.rank, s.nat);
+    if (!nat) return null;
+    cards = nat;
+  } else {
+    for (const v of s.values) {
+      if (v === null) continue;
+      const arr = p.byKey.get(`${s.suit}${v === 14 ? 1 : v}`);
+      if (!arr || !arr.length) {
+        giveBack(p, cards);
+        return null;
+      }
+      cards.push(arr.pop());
+    }
+  }
+  for (let i = 0; i < s.jok; i++) cards.push(p.jokers.pop());
+  return cards;
+}
+function findContract(cards, trios, escaleras) {
+  const pool = makePool(cards);
+  const tSpecs = trioSpecs(pool);
+  const eSpecs = escSpecs(pool);
+  const out = [];
+  let budget = 2e4;
+  const rec = (t, e, ti, ei) => {
+    if (--budget < 0) return false;
+    if (t === 0 && e === 0) return true;
+    if (t > 0) {
+      for (let i = ti; i < tSpecs.length; i++) {
+        const taken = takeSpec(pool, tSpecs[i]);
+        if (!taken) continue;
+        out.push(taken);
+        if (rec(t - 1, e, i, ei)) return true;
+        out.pop();
+        giveBack(pool, taken);
+      }
+      return false;
+    }
+    for (let i = ei; i < eSpecs.length; i++) {
+      const taken = takeSpec(pool, eSpecs[i]);
+      if (!taken) continue;
+      out.push(taken);
+      if (rec(t, e - 1, ti, i)) return true;
+      out.pop();
+      giveBack(pool, taken);
+    }
+    return false;
+  };
+  return rec(trios, escaleras, 0, 0) ? out.map((g) => g.map((c) => c.id)) : null;
+}
+function partialContract(cards, trios, escaleras) {
+  const combos = [];
+  for (let a = trios; a >= 0; a--) for (let b = escaleras; b >= 0; b--) combos.push([a, b]);
+  combos.sort((x, y) => y[0] + y[1] - (x[0] + x[1]));
+  for (const [a, b] of combos) if (a + b === 0 || findContract(cards, a, b)) return { trios: a, escaleras: b };
+  return { trios: 0, escaleras: 0 };
+}
+function partitionExact(cards, trios, escaleras) {
+  const pool = makePool(cards);
+  const out = [];
+  let budget = 6e4;
+  const total = () => {
+    let n = pool.jokers.length;
+    for (const a of pool.byKey.values()) n += a.length;
+    return n;
+  };
+  const firstNatural = () => {
+    const keys = [...pool.byKey.keys()].filter((k) => pool.byKey.get(k).length).sort();
+    return keys.length ? pool.byKey.get(keys[0])[0] : null;
+  };
+  const rec = (t, e) => {
+    if (--budget < 0) return false;
+    const left = total();
+    if (t === 0 && e === 0) return left === 0;
+    if (left < t * 3 + e * 4) return false;
+    const c = firstNatural();
+    if (!c) return false;
+    if (t > 0) {
+      const n = rankCount(pool, c.rank);
+      for (let nat = Math.min(n, 12); nat >= 2; nat--) {
+        for (let jok = Math.min(Math.floor(nat / 2), pool.jokers.length); jok >= 0; jok--) {
+          if (nat + jok < 3) continue;
+          const taken = takeSpec(pool, { kind: "trio", rank: c.rank, nat, jok });
+          if (!taken) continue;
+          out.push(taken);
+          if (rec(t - 1, e)) return true;
+          out.pop();
+          giveBack(pool, taken);
+        }
+      }
+    }
+    if (e > 0) {
+      const vals = c.rank === 1 ? [1, 14] : [c.rank];
+      for (const v of vals) {
+        for (let lo = Math.max(1, v - 12); lo <= v; lo++) {
+          for (let hi = Math.max(v, lo + 3); hi <= Math.min(14, lo + 12); hi++) {
+            if (lo === 1 && hi === 14) continue;
+            const variants = escVariants(pool, c.suit, lo, hi, v);
+            for (const values of variants) {
+              const jok = values.filter((x) => x === null).length;
+              const taken = takeSpec(pool, { kind: "esc", suit: c.suit, jok, values });
+              if (!taken) continue;
+              out.push(taken);
+              if (rec(t, e - 1)) return true;
+              out.pop();
+              giveBack(pool, taken);
+            }
+          }
+        }
+      }
+    }
+    return false;
+  };
+  return rec(trios, escaleras) ? out.map((g) => g.map((x) => x.id)) : null;
+}
+function escVariants(p, suit, lo, hi, mustValue) {
+  const jokers = p.jokers.length;
+  const res = [];
+  const cur = [];
+  const has = (v) => (p.byKey.get(`${suit}${v === 14 ? 1 : v}`)?.length ?? 0) > 0;
+  const go = (v, jk) => {
+    if (res.length > 24) return;
+    if (v > hi) {
+      if (cur.filter((x) => x !== null).length >= 2) res.push(cur.slice());
+      return;
+    }
+    const prevJ = cur.length > 0 && cur[cur.length - 1] === null;
+    if (has(v)) {
+      cur.push(v);
+      go(v + 1, jk);
+      cur.pop();
+    }
+    if (v !== mustValue && !prevJ && jk < jokers) {
+      cur.push(null);
+      go(v + 1, jk + 1);
+      cur.pop();
+    }
+  };
+  go(lo, 0);
+  return res;
 }
 
 // supabase/functions/_shared/engine/game.ts
@@ -354,9 +574,11 @@ function resolveWindow(s, now, events) {
       events.push("puedo");
     }
   }
+  const taken = w.claims.length > 0;
   beginTurn(s, nextIdx, now);
-  s.discardLive = false;
+  s.discardLive = !taken;
 }
+var windowParticipants = (s, w) => s.players.filter((p) => p.id !== w.discarderId && p.id !== w.nextId).map((p) => p.id);
 function advanceTime(s, now, events) {
   if (s.phase === "window" && s.window && now >= s.window.deadline) resolveWindow(s, now, events);
   if ((s.phase === "draw" || s.phase === "play") && s.turnDeadline && now >= s.turnDeadline) {
@@ -385,12 +607,18 @@ function doDiscard(s, p, card, now, events) {
   }
   const n = s.players.length;
   const nextIdx = (idxOf(s, p.id) + 1) % n;
+  const nextId = s.players[nextIdx].id;
+  if (windowParticipants(s, { discarderId: p.id, nextId }).length === 0) {
+    beginTurn(s, nextIdx, now);
+    s.discardLive = true;
+    return;
+  }
   s.phase = "window";
   s.turnDeadline = null;
   s.discardLive = true;
   s.window = {
     discarderId: p.id,
-    nextId: s.players[nextIdx].id,
+    nextId,
     card,
     deadline: now + PUEDO_WINDOW_MS,
     claims: [],
@@ -401,7 +629,7 @@ function doDiscard(s, p, card, now, events) {
 function checkWindowComplete(s, now, events) {
   const w = s.window;
   if (w.claims.includes(w.nextId)) return resolveWindow(s, now, events);
-  const others = s.players.filter((p) => p.id !== w.discarderId).map((p) => p.id);
+  const others = windowParticipants(s, w);
   if (others.every((id) => w.claims.includes(id) || w.passes.includes(id))) resolveWindow(s, now, events);
 }
 function takeFromHand(p, ids) {
@@ -449,6 +677,11 @@ function applyAction(input, playerId, action, now = Date.now()) {
       break;
     }
     case "drawDiscard": {
+      if (s.phase === "window" && s.window && s.window.nextId === p.id) {
+        s.window.claims.push(p.id);
+        checkWindowComplete(s, now, events);
+        break;
+      }
       if (s.phase !== "draw" || !myTurn) return fail("No es momento de robar.");
       if (!s.discardLive || !s.discard.length) return fail("La carta del pozo ya no est\xE1 disponible.");
       const c = s.discard.pop();
@@ -608,6 +841,181 @@ function getView(s, playerId, now = Date.now()) {
   };
 }
 
+// supabase/functions/_shared/engine/ai.ts
+function usefulness(card, hand, melds = [], laidDown = false, round = 1) {
+  if (isJoker(card)) return 100;
+  if (laidDown) return melds.some((m) => attachCard(m, card)) ? 10 : 0;
+  const rule = ruleFor(round);
+  const trioW = rule.trios > 0 ? 3 : 0.3;
+  const escW = rule.escaleras > 0 ? 1 : 0.2;
+  let u = 0;
+  let sameRank = 0;
+  const others = hand.filter((c) => c.id !== card.id && !isJoker(c));
+  for (const o of others) {
+    if (o.rank === card.rank) u += ++sameRank <= 2 ? trioW : trioW / 3;
+    if (o.suit === card.suit) {
+      const vals = card.rank === 1 ? [1, 14] : [card.rank];
+      const ovals = o.rank === 1 ? [1, 14] : [o.rank];
+      let best = 99;
+      for (const a of vals) for (const b of ovals) best = Math.min(best, Math.abs(a - b));
+      if (best === 1) u += 2 * escW;
+      else if (best === 2) u += 1 * escW;
+      else if (best === 0) u -= 0.5;
+    }
+  }
+  return u;
+}
+function completesContract(hand, card, round) {
+  const r = ruleFor(round);
+  if (round === TOTAL_ROUNDS) return !round7Plan(hand) && !!round7Plan([...hand, card]);
+  return !findContract(hand, r.trios, r.escaleras) && !!findContract([...hand, card], r.trios, r.escaleras);
+}
+function round7Plan(hand) {
+  const r = ruleFor(TOTAL_ROUNDS);
+  return partitionExact(hand, r.trios, r.escaleras);
+}
+function candidateOuts(hand) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  const add = (suit, rank) => {
+    if (rank < 1 || rank > 13) return;
+    const k = `${suit}${rank}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({ id: `out_${k}`, suit, rank });
+  };
+  for (const c of hand) {
+    if (isJoker(c)) continue;
+    for (const s of ["S", "H", "D", "C"]) add(s, c.rank);
+    for (const d of [-2, -1, 1, 2]) add(c.suit, (c.rank - 1 + d + 13) % 13 + 1);
+  }
+  return out;
+}
+function potential(hand, round) {
+  const r = ruleFor(round);
+  const p = partialContract(hand, r.trios, r.escaleras);
+  const got = p.trios + p.escaleras;
+  let score = got * 1e3;
+  if (got === r.trios + r.escaleras) return score + 5e3;
+  if (got === r.trios + r.escaleras - 1) {
+    let outs = 0;
+    for (const c of candidateOuts(hand)) if (findContract([...hand, c], r.trios, r.escaleras)) outs++;
+    score += outs * 40;
+  }
+  for (const c of hand) score += usefulness(c, hand, [], false, round);
+  return score;
+}
+function chooseDiscard(hand, melds, laidDown, round) {
+  const naturals = hand.filter((c) => !isJoker(c));
+  if (!naturals.length) return hand[0];
+  if (!laidDown && round < TOTAL_ROUNDS) {
+    let best2 = naturals[0];
+    let bestScore2 = -Infinity;
+    for (const c of naturals) {
+      const rest = hand.filter((x) => x.id !== c.id);
+      const sc = potential(rest, round) + cardPoints(c) / 10;
+      if (sc > bestScore2) {
+        bestScore2 = sc;
+        best2 = c;
+      }
+    }
+    return best2;
+  }
+  let best = naturals[0];
+  let bestScore = Infinity;
+  for (const c of naturals) {
+    const sc = usefulness(c, hand, melds, laidDown, round) * 10 - cardPoints(c) / 5;
+    if (sc < bestScore) {
+      bestScore = sc;
+      best = c;
+    }
+  }
+  return best;
+}
+function wouldKeep(card, hand, s, laidDown) {
+  if (isJoker(card)) return true;
+  return chooseDiscard([...hand, card], s.melds, laidDown, s.round).id !== card.id;
+}
+function botAction(s, botId, rnd = Math.random) {
+  const idx = s.players.findIndex((p) => p.id === botId);
+  const me = s.players[idx];
+  if (!me) return null;
+  const hand = me.hand;
+  if (s.phase === "window" && s.window) {
+    const w = s.window;
+    if (w.discarderId === botId || w.claims.includes(botId) || w.passes.includes(botId)) return null;
+    const card = w.card;
+    const isNext = w.nextId === botId;
+    if (isNext) {
+      if (isJoker(card)) return { type: "drawDiscard" };
+      if (!wouldKeep(card, hand, s, me.laidDown)) return null;
+      const u0 = usefulness(card, hand, s.melds, me.laidDown, s.round);
+      return u0 >= 3 || !me.laidDown && completesContract(hand, card, s.round) ? { type: "drawDiscard" } : null;
+    }
+    if (isJoker(card)) return { type: "puedo" };
+    if (!wouldKeep(card, hand, s, me.laidDown)) return { type: "pass" };
+    const u = usefulness(card, hand, s.melds, me.laidDown, s.round);
+    const completes = !me.laidDown && completesContract(hand, card, s.round);
+    if (completes && rnd() < 0.85) return { type: "puedo" };
+    if (!me.laidDown && u >= 6 && hand.length < 12 && rnd() < 0.35) return { type: "puedo" };
+    return { type: "pass" };
+  }
+  if (idx !== s.turnIndex) return null;
+  if (s.phase === "draw") {
+    const top = s.discard[s.discard.length - 1];
+    if (s.discardLive && top) {
+      const u = usefulness(top, hand, s.melds, me.laidDown, s.round);
+      if (wouldKeep(top, hand, s, me.laidDown) && (isJoker(top) || u >= 3 || !me.laidDown && completesContract(hand, top, s.round))) {
+        return { type: "drawDiscard" };
+      }
+    }
+    return { type: "drawDeck" };
+  }
+  if (s.phase !== "play") return null;
+  const rule = ruleFor(s.round);
+  if (!me.laidDown) {
+    const plan = s.round === TOTAL_ROUNDS ? round7Plan(hand) : findContract(hand, rule.trios, rule.escaleras);
+    if (plan) return { type: "layDown", melds: plan };
+  } else {
+    for (const m of s.melds) {
+      if (m.type !== "escalera") continue;
+      for (const c of hand) if (findSwappableJoker(m, c) >= 0) return { type: "swapJoker", meldId: m.id, cardId: c.id };
+    }
+    const ordered = hand.slice().sort((a, b) => Number(isJoker(a)) - Number(isJoker(b)));
+    for (const c of ordered) {
+      for (const m of s.melds) if (attachCard(m, c)) return { type: "attach", meldId: m.id, cardIds: [c.id] };
+    }
+  }
+  const d = chooseDiscard(hand, s.melds, me.laidDown, s.round);
+  return { type: "discard", cardId: d.id };
+}
+function runAbsentBots(input, absent, now, maxSteps = 60) {
+  let s = input;
+  let changed = false;
+  if (s.players.some((p) => p.connected === absent.has(p.id))) {
+    s = structuredClone(s);
+    for (const p of s.players) p.connected = !absent.has(p.id);
+    changed = true;
+  }
+  if (!absent.size) return { state: s, changed };
+  for (let step = 0; step < maxSteps; step++) {
+    let acted = false;
+    for (const id of absent) {
+      const a = botAction(s, id);
+      if (!a) continue;
+      const r = applyAction(s, id, a, now);
+      if (r.result.ok && !r.result.noop) {
+        s = r.state;
+        changed = true;
+        acted = true;
+        break;
+      }
+    }
+    if (!acted) break;
+  }
+  return { state: s, changed };
+}
+
 // supabase/functions/game-action/index.ts
 var cors = {
   "Access-Control-Allow-Origin": "*",
@@ -634,6 +1042,18 @@ function allViews(state, now) {
   const views = {};
   for (const p of state.players) views[p.id] = getView(state, p.id, now);
   return views;
+}
+var ABSENT_AFTER_MS = 25e3;
+async function absentPlayers(roomId, memberIds, caller, now) {
+  const { data } = await admin.from("room_presence").select("user_id, last_seen").eq("room_id", roomId);
+  const seen = new Map((data ?? []).map((r) => [r.user_id, Date.parse(r.last_seen)]));
+  const out = /* @__PURE__ */ new Set();
+  for (const id of memberIds) {
+    if (id === caller) continue;
+    const t = seen.get(id);
+    if (!t || now - t > ABSENT_AFTER_MS) out.add(id);
+  }
+  return out;
 }
 async function commit(roomId, expected, state, status) {
   const { data, error } = await admin.rpc("commit_game", {
@@ -681,9 +1101,13 @@ Deno.serve(async (req) => {
       const { data: row, error: gErr } = await admin.from("game_states").select("state, version").eq("room_id", roomId).single();
       if (gErr) throw gErr;
       const now = Date.now();
-      const { state, result } = applyAction(row.state, uid, action, now);
+      const applied = applyAction(row.state, uid, action, now);
+      const result = applied.result;
       if (!result.ok) return json({ ok: false, error: result.error });
-      if (result.noop) return json({ ok: true, noop: true });
+      const absent = await absentPlayers(roomId, members_.map((m) => m.user_id), uid, now);
+      const bots = runAbsentBots(applied.state, absent, now);
+      if (result.noop && !bots.changed) return json({ ok: true, noop: true });
+      const state = bots.changed ? { ...bots.state, version: row.state.version + 1, updatedAt: now } : applied.state;
       const status = state.phase === "gameOver" ? "finished" : null;
       if (await commit(roomId, row.version, state, status)) {
         return json({ ok: true, events: result.events, view: getView(state, uid, now) });

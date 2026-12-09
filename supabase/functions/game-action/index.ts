@@ -11,6 +11,7 @@ import {
   createGame,
   getView,
   MIN_PLAYERS,
+  runAbsentBots,
   type Action,
   type GameState,
 } from '../_shared/engine/index.ts';
@@ -42,6 +43,20 @@ function allViews(state: GameState, now: number) {
   const views: Record<string, unknown> = {};
   for (const p of state.players) views[p.id] = getView(state, p.id, now);
   return views;
+}
+
+/** Jugadores sin latido reciente (>25 s): una IA juega por ellos hasta que vuelvan. */
+const ABSENT_AFTER_MS = 25_000;
+async function absentPlayers(roomId: string, memberIds: string[], caller: string, now: number): Promise<Set<string>> {
+  const { data } = await admin.from('room_presence').select('user_id, last_seen').eq('room_id', roomId);
+  const seen = new Map<string, number>((data ?? []).map((r: { user_id: string; last_seen: string }) => [r.user_id, Date.parse(r.last_seen)]));
+  const out = new Set<string>();
+  for (const id of memberIds) {
+    if (id === caller) continue; // quien hace la acción está claramente conectado
+    const t = seen.get(id);
+    if (!t || now - t > ABSENT_AFTER_MS) out.add(id);
+  }
+  return out;
 }
 
 async function commit(roomId: string, expected: number, state: GameState, status: string | null) {
@@ -107,9 +122,14 @@ Deno.serve(async (req) => {
         .single();
       if (gErr) throw gErr;
       const now = Date.now();
-      const { state, result } = applyAction(row.state as GameState, uid, action as Action, now);
+      const applied = applyAction(row.state as GameState, uid, action as Action, now);
+      const result = applied.result;
       if (!result.ok) return json({ ok: false, error: result.error });
-      if (result.noop) return json({ ok: true, noop: true });
+      // IA sustituta para quien se haya ido
+      const absent = await absentPlayers(roomId, members_.map((m) => m.user_id), uid, now);
+      const bots = runAbsentBots(applied.state, absent, now);
+      if (result.noop && !bots.changed) return json({ ok: true, noop: true });
+      const state = bots.changed ? { ...bots.state, version: (row.state as GameState).version + 1, updatedAt: now } : applied.state;
       const status = state.phase === 'gameOver' ? 'finished' : null;
       if (await commit(roomId, row.version, state, status)) {
         return json({ ok: true, events: result.events, view: getView(state, uid, now) });

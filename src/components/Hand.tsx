@@ -1,6 +1,6 @@
 import { Reorder, motion } from 'framer-motion';
 import type { Card } from '@engine';
-import { PlayingCard, CARD_DIM } from './PlayingCard';
+import { PlayingCard, CARD_DIM, type CardSize } from './PlayingCard';
 import { useEffect, useRef, useState } from 'react';
 
 interface Props {
@@ -13,7 +13,7 @@ interface Props {
 }
 
 /** Mano en abanico: arrastra para reordenar, clic para seleccionar. */
-export function Hand({ cards, onReorder, selected, onToggle, hint, newIds }: Props) {
+export function Hand({ cards, onReorder, selected, onToggle, hint, newIds, size = 'lg' }: Props & { size?: CardSize }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(900);
   useEffect(() => {
@@ -25,14 +25,14 @@ export function Hand({ cards, onReorder, selected, onToggle, hint, newIds }: Pro
   }, []);
 
   const n = cards.length;
-  const W = CARD_DIM.lg.w;
+  const W = CARD_DIM[size].w;
   const step = n > 1 ? Math.min(W - 6, (Math.min(width, 1200) - W - 20) / (n - 1)) : 0;
   const mid = (n - 1) / 2;
   const angle = Math.min(2, 22 / Math.max(n, 1));
   const byId = new Map(cards.map((c) => [c.id, c]));
 
   return (
-    <div ref={wrap} className="w-full flex justify-center pt-9 pb-3 min-h-[172px]">
+    <div ref={wrap} className={`w-full flex justify-center ${size === 'lg' ? 'pt-8 pb-2 min-h-[164px]' : 'pt-6 pb-1 min-h-[120px]'}`}>
       <Reorder.Group axis="x" values={cards.map((c) => c.id)} onReorder={onReorder} as="div" className="flex items-end">
         {cards.map((c, i) => {
           const off = i - mid;
@@ -51,7 +51,7 @@ export function Hand({ cards, onReorder, selected, onToggle, hint, newIds }: Pro
               style={{ marginLeft: i === 0 ? 0 : step - W, zIndex: i, transformOrigin: '50% 120%' }}
               className="cursor-grab active:cursor-grabbing"
             >
-              <PlayingCard card={byId.get(c.id)!} size="lg" selected={sel} highlight={!sel && hint?.has(c.id)} idle={i} />
+              <PlayingCard card={byId.get(c.id)!} size={size} selected={sel} highlight={!sel && hint?.has(c.id)} idle={i} />
             </Reorder.Item>
           );
         })}

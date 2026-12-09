@@ -36,9 +36,10 @@ class Sound {
   }
 
   // ── compatibilidad con la API anterior ──
-  get muted() { return !getPrefs().sfx; }
-  setMuted(m: boolean) { setPrefs({ sfx: !m }); }
-  onMute(l: (m: boolean) => void) { return subscribePrefs(() => l(!getPrefs().sfx)); }
+  /** Silencio rápido: apaga efectos y música sin tocar los ajustes. */
+  get muted() { return getPrefs().muted; }
+  setMuted(m: boolean) { setPrefs({ muted: m }); }
+  onMute(l: (m: boolean) => void) { return subscribePrefs(() => l(getPrefs().muted)); }
 
   private ensure(): AudioContext | null {
     if (this.ctx) {
@@ -79,9 +80,9 @@ class Sound {
     const p = getPrefs();
     if (!this.ctx || !this.out || !this.musicOut) return;
     const t = this.ctx.currentTime;
-    this.out.gain.setTargetAtTime(p.sfx ? 0.55 * p.volume : 0, t, 0.02);
-    this.musicOut.gain.setTargetAtTime(p.music ? 0.2 * p.volume : 0, t, 0.3);
-    if (p.music) this.startMusic();
+    this.out.gain.setTargetAtTime(p.sfx && !p.muted ? 0.55 * p.volume : 0, t, 0.02);
+    this.musicOut.gain.setTargetAtTime(p.music && !p.muted ? 0.2 * p.volume : 0, t, 0.3);
+    if (p.music && !p.muted) this.startMusic();
     else this.stopMusic();
   }
 
@@ -129,7 +130,8 @@ class Sound {
   }
 
   play(name: SfxName) {
-    if (!getPrefs().sfx) return;
+    const pr = getPrefs();
+    if (!pr.sfx || pr.muted) return;
     const ctx = this.ensure();
     if (!ctx || !this.out) return;
     const o = this.out;

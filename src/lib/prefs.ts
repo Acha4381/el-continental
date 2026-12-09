@@ -6,6 +6,7 @@ export interface Prefs {
   sfx: boolean; // efectos de sonido
   music: boolean; // música de fondo
   volume: number; // 0..1
+  muted: boolean; // silencio rápido (efectos y música)
 }
 
 export const BACKS: { id: string; name: string }[] = [
@@ -26,7 +27,7 @@ export const BACKS: { id: string; name: string }[] = [
 ];
 
 const KEY = 'continental.prefs';
-const DEFAULTS: Prefs = { back: 'continental', sfx: true, music: false, volume: 0.7 };
+const DEFAULTS: Prefs = { back: 'continental', sfx: true, music: false, volume: 0.7, muted: false };
 
 function load(): Prefs {
   try {

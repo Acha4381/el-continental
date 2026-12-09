@@ -155,7 +155,7 @@ function resolveWindow(s: GameState, now: number, events: GameEvent[]) {
     return;
   }
   if (w.claims.length && top && top.id === w.card.id) {
-    // prioridad: el más cercano al turno actual en sentido horario
+    // prioridad: el más cercano al jugador del turno, siguiendo el orden de juego
     let winner: PlayerState | null = null;
     for (let k = 0; k < n; k++) {
       const p = s.players[(nextIdx + k) % n];
@@ -170,9 +170,15 @@ function resolveWindow(s: GameState, now: number, events: GameEvent[]) {
       events.push('puedo');
     }
   }
+  const taken = w.claims.length > 0;
   beginTurn(s, nextIdx, now);
-  s.discardLive = false;
+  // Si nadie la pidió, la carta sigue viva: el jugador del turno puede cogerla durante su turno
+  s.discardLive = !taken;
 }
+
+/** Jugadores que pueden decir ¡PUEDO! (todos menos quien descarta y quien tiene el turno). */
+const windowParticipants = (s: GameState, w: { discarderId: string; nextId: string }) =>
+  s.players.filter((p) => p.id !== w.discarderId && p.id !== w.nextId).map((p) => p.id);
 
 /** Avanza temporizadores (ventana ¡PUEDO! y tiempo de turno online). */
 function advanceTime(s: GameState, now: number, events: GameEvent[]) {
@@ -204,12 +210,19 @@ function doDiscard(s: GameState, p: PlayerState, card: Card, now: number, events
   }
   const n = s.players.length;
   const nextIdx = (idxOf(s, p.id) + 1) % n;
+  const nextId = s.players[nextIdx].id;
+  if (windowParticipants(s, { discarderId: p.id, nextId }).length === 0) {
+    // 2 jugadores: nadie más puede decir ¡PUEDO!, pasa directamente al siguiente con la carta viva
+    beginTurn(s, nextIdx, now);
+    s.discardLive = true;
+    return;
+  }
   s.phase = 'window';
   s.turnDeadline = null;
   s.discardLive = true;
   s.window = {
     discarderId: p.id,
-    nextId: s.players[nextIdx].id,
+    nextId,
     card,
     deadline: now + PUEDO_WINDOW_MS,
     claims: [],
@@ -221,7 +234,7 @@ function doDiscard(s: GameState, p: PlayerState, card: Card, now: number, events
 function checkWindowComplete(s: GameState, now: number, events: GameEvent[]) {
   const w = s.window!;
   if (w.claims.includes(w.nextId)) return resolveWindow(s, now, events);
-  const others = s.players.filter((p) => p.id !== w.discarderId).map((p) => p.id);
+  const others = windowParticipants(s, w);
   if (others.every((id) => w.claims.includes(id) || w.passes.includes(id))) resolveWindow(s, now, events);
 }
 
@@ -283,6 +296,12 @@ export function applyAction(
     }
 
     case 'drawDiscard': {
+      // El jugador al que le toca puede coger el descarte ya, sin esperar a que acabe la ventana
+      if (s.phase === 'window' && s.window && s.window.nextId === p.id) {
+        s.window.claims.push(p.id);
+        checkWindowComplete(s, now, events);
+        break;
+      }
       if (s.phase !== 'draw' || !myTurn) return fail('No es momento de robar.');
       if (!s.discardLive || !s.discard.length) return fail('La carta del pozo ya no está disponible.');
       const c = s.discard.pop()!;

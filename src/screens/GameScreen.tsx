@@ -22,7 +22,20 @@ interface Props {
   roomCode?: string;
 }
 
+/** 'normal' (monitor) · 'compact' (portátil) · 'tight' (pantallas muy bajas) */
+function useScreenFit() {
+  const calc = () => (window.innerHeight >= 900 ? 'normal' : window.innerHeight >= 740 ? 'compact' : 'tight') as 'normal' | 'compact' | 'tight';
+  const [fit, setFit] = useState(calc);
+  useEffect(() => {
+    const on = () => setFit(calc());
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, []);
+  return fit;
+}
+
 export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
+  const fit = useScreenFit();
   const { view, send, clockOffset, online, busy } = ctrl;
   const [order, setOrder] = useState<string[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -204,7 +217,7 @@ export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
   const onMeldClick = async (m: Meld) => {
     if (!selCards.length) return toast('Selecciona cartas de tu mano y luego toca la combinación', 'info');
     if (!myTurn || phase !== 'play') return toast('Solo en tu turno, después de robar', 'info');
-    if (!me?.laidDown) return toast('Para apoyar cartas primero tienes que bajar tu jugada', 'error');
+    if (!me?.laidDown) return toast('Para meter cartas primero tienes que bajar tu jugada', 'error');
     if (await applyToMeld(m, selCards)) setSelected(new Set());
     else {
       sfx.play('error');
@@ -213,7 +226,7 @@ export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
   };
 
   const attachAuto = async () => {
-    if (!selCards.length) return toast('Selecciona las cartas que quieres apoyar o la que sustituye a un Joker', 'info');
+    if (!selCards.length) return toast('Selecciona las cartas que quieres meter (o la que sustituye a un Joker)', 'info');
     const melds = view!.melds;
     if (selCards.length === 1) {
       const m = melds.find((x) => findSwappableJoker(x, selCards[0]) >= 0);
@@ -245,14 +258,19 @@ export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
     if (await run({ type: 'discard', cardId: selCards[0].id })) setSelected(new Set());
   };
 
-  // ── Rivales alrededor de la mesa (sentido horario desde mí) ──
+  // ── Rivales alrededor de la mesa. Se juega en sentido CONTRARIO a las agujas del reloj:
+  //    el siguiente jugador se sienta a mi derecha, luego arriba (de derecha a izquierda) y por último a mi izquierda.
   const opponents = useMemo(() => {
     if (!view) return { left: [], top: [], right: [] } as Record<'left' | 'top' | 'right', number[]>;
     const n = view.players.length;
-    const opp = Array.from({ length: n - 1 }, (_, k) => (meIdx + 1 + k) % n);
+    const opp = Array.from({ length: n - 1 }, (_, k) => (meIdx + 1 + k) % n); // orden de juego desde mí
     const c = opp.length;
     const side = c <= 3 ? 0 : c <= 5 ? 1 : 2;
-    return { left: opp.slice(0, side).reverse(), top: opp.slice(side, c - side), right: opp.slice(c - side) };
+    return {
+      right: opp.slice(0, side), // se pintan de abajo arriba (flex-col-reverse)
+      top: opp.slice(side, c - side).reverse(), // de derecha a izquierda
+      left: opp.slice(c - side), // de arriba abajo
+    };
   }, [view?.players.length, meIdx]);
 
   if (!view || !me) {
@@ -277,8 +295,8 @@ export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
       isTurn={i === view.turnIndex && (phase === 'draw' || phase === 'play')}
       isDealer={i === view.dealerIndex}
       offline={!!online && !view.players[i].isBot && !online.has(view.players[i].id)}
-      compact={view.players.length > 5}
-      big={view.players.length <= 4}
+      compact={view.players.length > 5 || fit === 'tight'}
+      big={view.players.length <= 4 && fit === 'normal'}
       melds={view.melds.filter((m) => m.ownerId === view.players[i].id)}
       onMeldClick={onMeldClick}
       activeMeld={activeMeld}
@@ -287,10 +305,12 @@ export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
 
   const banner = laying
     ? current >= 0 ? `Selecciona las cartas de tu ${template[current].label} y pulsa CONFIRMAR` : '¡Todo listo! Pulsa BAJAR JUGADA'
-    : phase === 'draw'
+    : phase === 'window' && view.window?.nextId === view.meId
+      ? 'TE TOCA · Los demás pueden decir ¡PUEDO!… o toca el pozo para cogerla ya'
+      : phase === 'draw'
       ? myTurn ? 'TU TURNO · Roba del mazo o del pozo' : `Turno de ${turnPlayer.name}`
       : phase === 'play'
-        ? myTurn ? (me.laidDown ? 'Apoya cartas o descarta' : 'Baja tu jugada o descarta') : `${turnPlayer.name} está jugando…`
+        ? myTurn ? (me.laidDown ? 'Mete cartas o descarta' : 'Baja tu jugada o descarta') : `${turnPlayer.name} está jugando…`
         : '';
   const canPlay = myTurn && phase === 'play' && !busy;
 
@@ -307,10 +327,10 @@ export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
 
         {/* Mesa: rivales arriba/lados, mazo + pozo + ¡PUEDO! en el centro, mis combinaciones delante de mí */}
         <div className="flex-1 min-h-0 flex gap-2 px-3 pt-3">
-          <div className="flex flex-col-reverse justify-center gap-4 w-[250px] shrink-0 empty:hidden">{opponents.left.map(seat)}</div>
+          <div className="flex flex-col justify-center gap-4 w-[250px] shrink-0 empty:hidden">{opponents.left.map(seat)}</div>
           <div className="flex-1 min-w-0 flex flex-col items-center">
             <div className="flex flex-wrap justify-evenly items-start gap-4 w-full pr-12">{opponents.top.map(seat)}</div>
-            <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-3 py-2">
+            <div className={`flex-1 min-h-0 flex flex-col items-center justify-center ${fit === 'normal' ? 'gap-3 py-2' : 'gap-1.5 py-1'}`}>
               <AnimatePresence mode="wait">
                 {banner && (
                   <motion.div key={banner} initial={{ y: -8, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }}
@@ -322,12 +342,13 @@ export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
               <div className="flex items-center gap-14">
                 <DeckAndDiscard
                   view={view}
-                  size={view.players.length > 5 ? 'lg' : 'xl'}
+                  size={fit === 'normal' ? (view.players.length > 5 ? 'lg' : 'xl') : fit === 'compact' ? (view.players.length > 5 ? 'md' : 'lg') : 'md'}
                   canDraw={myTurn && phase === 'draw' && !busy}
+                  canTakeDiscard={!busy && ((myTurn && phase === 'draw') || (phase === 'window' && view.window?.nextId === view.meId))}
                   onDrawDeck={() => run({ type: 'drawDeck' })}
                   onDrawDiscard={() => run({ type: 'drawDiscard' })}
                 />
-                <PuedoButton view={view} clockOffset={clockOffset} busy={busy} onPuedo={() => void run({ type: 'puedo' })} onPass={() => void run({ type: 'pass' })} />
+                <PuedoButton view={view} clockOffset={clockOffset} busy={busy} compact={fit !== 'normal'} onPuedo={() => void run({ type: 'puedo' })} onPass={() => void run({ type: 'pass' })} />
               </div>
             </div>
             <MesaArea
@@ -338,10 +359,11 @@ export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
               onSlotClick={onSlotClick}
               onMeldClick={onMeldClick}
               activeMeld={activeMeld}
+              compact={fit !== 'normal'}
               title={laying ? `TU JUGADA · RONDA ${view.round}: ${rule.label.toUpperCase()}` : 'COMBINACIONES EN MESA'}
             />
           </div>
-          <div className="flex flex-col justify-center gap-4 w-[250px] shrink-0 empty:hidden">{opponents.right.map(seat)}</div>
+          <div className="flex flex-col-reverse justify-center gap-4 w-[250px] shrink-0 empty:hidden">{opponents.right.map(seat)}</div>
         </div>
 
         {/* Mano */}
@@ -351,10 +373,11 @@ export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
           selected={selected}
           onToggle={toggle}
           newIds={newIds}
+          size={fit === 'tight' ? 'md' : 'lg'}
         />
 
         {/* Botonera */}
-        <div className="flex justify-center items-center gap-4 pb-5 px-4 flex-wrap">
+        <div className={`flex justify-center items-center gap-4 px-4 flex-wrap ${fit === 'normal' ? 'pb-5' : 'pb-2'}`}>
           <ArcadeButton color="blue" size="md" onClick={sortValue}><ArrowDownWideNarrow size={15} />Ordenar valor</ArcadeButton>
           <ArcadeButton color="blue" size="md" onClick={sortSuit}><Shuffle size={15} />Ordenar palo</ArcadeButton>
           {laying ? (
@@ -372,7 +395,7 @@ export function GameScreen({ ctrl, onExit, toast, roomCode }: Props) {
           ) : (
             <>
               {me.laidDown ? (
-                <ArcadeButton color="green" size="lg" onClick={attachAuto} disabled={!canPlay}><HandIcon size={16} />Apoyar / Cambiar Joker</ArcadeButton>
+                <ArcadeButton color="green" size="lg" onClick={attachAuto} disabled={!canPlay}><HandIcon size={16} />Meter cartas</ArcadeButton>
               ) : (
                 <ArcadeButton color="green" size="lg" onClick={startLaying} disabled={!canPlay}><Layers size={16} />Bajar jugada</ArcadeButton>
               )}

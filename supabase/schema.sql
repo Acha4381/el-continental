@@ -60,12 +60,21 @@ create table if not exists public.game_views (
 );
 create index if not exists game_views_user_idx on public.game_views(user_id);
 
+-- Latido de cada jugador (para saber quién sigue conectado y meter una IA si alguien se va)
+create table if not exists public.room_presence (
+  room_id   uuid not null references public.rooms(id) on delete cascade,
+  user_id   uuid not null,
+  last_seen timestamptz not null default now(),
+  primary key (room_id, user_id)
+);
+
 -- ── RLS ────────────────────────────────────────────────────────────
 alter table public.rooms         enable row level security;
 alter table public.room_secrets  enable row level security;  -- sin políticas: nadie lo lee
 alter table public.room_players  enable row level security;
 alter table public.game_states   enable row level security;  -- sin políticas: solo service_role
 alter table public.game_views    enable row level security;
+alter table public.room_presence enable row level security;  -- sin políticas: solo vía RPC / service_role
 
 create or replace function public.is_room_member(p_room uuid)
 returns boolean language sql stable security definer set search_path = public as $$
@@ -87,6 +96,7 @@ create policy game_views_select on public.game_views for select to authenticated
 -- Nadie escribe directamente: solo a través de las funciones de abajo.
 revoke insert, update, delete on public.rooms, public.room_players, public.room_secrets,
   public.game_states, public.game_views from anon, authenticated;
+revoke all on public.room_presence from anon, authenticated;
 revoke select on public.room_secrets, public.game_states from anon, authenticated;
 
 -- ── UTILIDADES ─────────────────────────────────────────────────────
@@ -248,6 +258,15 @@ language sql stable security definer set search_path = public as $$
   limit 30;
 $$;
 
+-- Latido: cada cliente lo llama cada pocos segundos mientras está en la sala
+create or replace function public.heartbeat(p_room uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_room_member(p_room) then return; end if;
+  insert into public.room_presence(room_id, user_id, last_seen) values (p_room, auth.uid(), now())
+  on conflict (room_id, user_id) do update set last_seen = now();
+end $$;
+
 -- ── COMMIT AUTORITATIVO (solo Edge Function con service_role) ───────
 -- Compare-and-swap: solo guarda si la versión no ha cambiado entretanto.
 create or replace function public.commit_game(
@@ -287,8 +306,16 @@ grant execute on function public.join_room(text, text, text) to authenticated;
 grant execute on function public.quick_match(text) to authenticated;
 grant execute on function public.leave_room(uuid) to authenticated;
 grant execute on function public.set_room_settings(uuid, int) to authenticated;
+grant execute on function public.heartbeat(uuid) to authenticated;
 grant execute on function public.list_public_rooms() to authenticated;
 grant execute on function public.is_room_member(uuid) to authenticated;
+
+-- ── PERMISOS EXPLÍCITOS DE TABLAS ──────────────────────────────────
+-- (necesarios si el proyecto se creó sin "Grant API access to new tables automatically")
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.rooms, public.room_players, public.game_views to authenticated;
+grant all on public.rooms, public.room_players, public.room_secrets, public.game_states, public.game_views, public.room_presence to service_role;
+grant execute on function public.is_room_member(uuid) to service_role;
 
 -- ── REALTIME ───────────────────────────────────────────────────────
 do $$

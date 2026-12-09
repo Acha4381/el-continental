@@ -61,8 +61,12 @@ export function Lobby({ roomId, uid, nickname, onStarted, onLeave, toast }: Prop
       });
     chRef.current = ch;
     const poll = setInterval(load, 4000);
+    const beat = () => void rpc('heartbeat', { p_room: roomId }).catch(() => undefined);
+    beat();
+    const hb = setInterval(beat, 8000);
     return () => {
       clearInterval(poll);
+      clearInterval(hb);
       void supabase!.removeChannel(ch);
     };
   }, [roomId, uid, nickname, load]);

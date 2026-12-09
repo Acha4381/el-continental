@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {
   buildTrio, buildEscalera, attachCard, swapJoker, findContract, partitionExact,
-  createGame, applyAction, botAction, getView, type Card, type GameState,
+  createGame, applyAction, botAction, getView, cardPoints, type Card, type GameState,
 } from '../supabase/functions/_shared/engine/index.ts';
 
 let n = 0;
@@ -110,42 +110,62 @@ for (let players = 2; players <= 8; players++) {
 }
 console.log(`✓ ${games} partidas simuladas (2-8 jugadores) · ${puedos} ¡PUEDO! · ${jokerSwaps} robos de Joker · ${bonuses} cierres sin descarte`);
 
-// Ventana ¡PUEDO!: prioridad y castigo
+// Ventana ¡PUEDO!: prioridad, castigo, carta viva para el del turno
 {
   let now = 0;
   let s = createGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }, { id: 'd', name: 'D' }], { seed: 42, now });
   const t = s.players[s.turnIndex].id;
   s = applyAction(s, t, { type: 'drawDeck' }, now).state;
-  const card = s.players[s.turnIndex].hand[0];
-  s = applyAction(s, t, { type: 'discard', cardId: card.id }, now).state;
+  s = applyAction(s, t, { type: 'discard', cardId: s.players[s.turnIndex].hand[0].id }, now).state;
   assert.equal(s.phase, 'window');
   const order = s.players.map((p) => p.id);
   const ti = order.indexOf(t);
   const next = order[(ti + 1) % 4], second = order[(ti + 2) % 4], third = order[(ti + 3) % 4];
   const before = s.players.find((p) => p.id === second)!.hand.length;
   s = applyAction(s, third, { type: 'puedo' }, now).state;
-  s = applyAction(s, second, { type: 'puedo' }, now).state;
-  s = applyAction(s, next, { type: 'pass' }, now).state; // todos respondieron → resuelve
+  s = applyAction(s, second, { type: 'puedo' }, now).state; // todos los participantes respondieron → resuelve
   assert.equal(s.phase, 'draw');
   assert.equal(s.players[s.turnIndex].id, next, 'el turno vuelve al jugador original');
   assert.equal(s.players.find((p) => p.id === second)!.hand.length, before + 2, 'carta + castigo para el más cercano');
-  // ventana que expira
-  s = applyAction(s, next, { type: 'drawDeck' }, now).state;
-  s = applyAction(s, next, { type: 'discard', cardId: s.players[s.turnIndex].hand[0].id }, now).state;
-  assert.equal(s.phase, 'window');
-  s = applyAction(s, next, { type: 'tick' }, now + 4001).state;
-  assert.equal(s.phase, 'draw');
   assert.equal(s.discardLive, false);
-  // "coger" del siguiente = robo normal sin castigo
-  const n2 = s.players[s.turnIndex].id;
-  s = applyAction(s, n2, { type: 'drawDeck' }, now).state;
-  s = applyAction(s, n2, { type: 'discard', cardId: s.players[s.turnIndex].hand[0].id }, now).state;
-  const nx = s.window!.nextId;
-  const h = s.players.find((p) => p.id === nx)!.hand.length;
-  s = applyAction(s, nx, { type: 'puedo' }, now).state;
+
+  // nadie la pide → el del turno puede cogerla en su turno (no caduca para él)
+  s = applyAction(s, next, { type: 'drawDeck' }, now).state;
+  const disc = s.players[s.turnIndex].hand[0];
+  s = applyAction(s, next, { type: 'discard', cardId: disc.id }, now).state;
+  const n2 = s.window!.nextId;
+  s = applyAction(s, n2, { type: 'tick' }, now + 7001).state;
+  assert.equal(s.phase, 'draw');
+  assert.equal(s.discardLive, true, 'la carta sigue disponible para el del turno');
+  const h2 = s.players.find((p) => p.id === n2)!.hand.length;
+  s = applyAction(s, n2, { type: 'drawDiscard' }, now + 60000).state;
   assert.equal(s.phase, 'play');
-  assert.equal(s.players.find((p) => p.id === nx)!.hand.length, h + 1);
-  console.log('✓ ventana ¡PUEDO! (prioridad horaria, castigo, coger normal, expiración)');
+  assert.equal(s.players.find((p) => p.id === n2)!.hand.length, h2 + 1);
+
+  // el del turno puede cogerla durante la ventana sin esperar (robo normal, sin castigo)
+  s = applyAction(s, n2, { type: 'discard', cardId: s.players[s.turnIndex].hand[0].id }, now).state;
+  const n3 = s.window!.nextId;
+  const h3 = s.players.find((p) => p.id === n3)!.hand.length;
+  s = applyAction(s, n3, { type: 'drawDiscard' }, now + 100).state;
+  assert.equal(s.phase, 'play');
+  assert.equal(s.players.find((p) => p.id === n3)!.hand.length, h3 + 1);
+  console.log('✓ ventana ¡PUEDO! de 7 s (prioridad, castigo, carta viva para el del turno)');
+}
+{
+  // 2 jugadores: sin ventana, el siguiente roba con la carta viva
+  let s = createGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], { seed: 3, now: 0 });
+  const t = s.players[s.turnIndex].id;
+  s = applyAction(s, t, { type: 'drawDeck' }, 0).state;
+  s = applyAction(s, t, { type: 'discard', cardId: s.players[s.turnIndex].hand[0].id }, 0).state;
+  assert.equal(s.phase, 'draw');
+  assert.equal(s.discardLive, true);
+  console.log('✓ 2 jugadores: el descarte pasa directo al siguiente');
+}
+{
+  const pts = (r: number) => cardPoints({ id: 'x', rank: r as Card['rank'], suit: 'S' });
+  assert.deepEqual([2, 5, 9, 10, 11, 12, 13, 1].map(pts), [2, 5, 9, 10, 10, 10, 10, 20]);
+  assert.equal(cardPoints({ id: 'j', rank: 0, suit: 'X' }), 50);
+  console.log('✓ puntuación: 2–9 su número, figuras 10, As 20, Joker 50');
 }
 
 // Ronda 7: hay que bajar TODAS las cartas, sin cierre por descarte
@@ -170,4 +190,17 @@ console.log(`✓ ${games} partidas simuladas (2-8 jugadores) · ${puedos} ¡PUED
   assert.equal(r.state.phase, 'gameOver');
   assert.equal(r.state.results.at(-1)!.deltas.a, -70);
   console.log('✓ ronda 7: bajada total obligatoria (−70)');
+}
+{
+  // Un jugador se va: la IA juega por él hasta que vuelve
+  const { runAbsentBots } = await import('../supabase/functions/_shared/engine/index.ts');
+  let s = createGame([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], { seed: 11, now: 0 });
+  const away = s.players[s.turnIndex].id;
+  const r = runAbsentBots(s, new Set([away]), 10);
+  assert.ok(r.changed);
+  assert.equal(r.state.players.find((p) => p.id === away)!.connected, false);
+  assert.notEqual(r.state.players[r.state.turnIndex].id === away && r.state.phase !== 'window', true, 'la IA ha jugado su turno');
+  const back = runAbsentBots(r.state, new Set(), 20);
+  assert.equal(back.state.players.find((p) => p.id === away)!.connected, true);
+  console.log('✓ IA sustituta para jugadores ausentes');
 }

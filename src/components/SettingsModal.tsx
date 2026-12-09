@@ -49,8 +49,8 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
 
       <h3 className="font-pixel text-[16px] text-[#5df08f] mb-2">SONIDO</h3>
       <div className="flex flex-wrap items-center gap-3">
-        <Toggle on={prefs.sfx} onChange={(v) => { setPrefs({ sfx: v }); if (v) sfx.play('puedo'); }} label="Efectos" icon={prefs.sfx ? <Volume2 size={20} /> : <VolumeX size={20} />} />
-        <Toggle on={prefs.music} onChange={(v) => setPrefs({ music: v })} label="Música" icon={<Music size={20} />} />
+        <Toggle on={prefs.sfx} onChange={(v) => { setPrefs({ sfx: v, muted: v ? false : prefs.muted }); if (v) setTimeout(() => sfx.play('puedo'), 0); }} label="Efectos" icon={prefs.sfx ? <Volume2 size={20} /> : <VolumeX size={20} />} />
+        <Toggle on={prefs.music} onChange={(v) => setPrefs({ music: v, muted: v ? false : prefs.muted })} label="Música" icon={<Music size={20} />} />
         <label className="flex items-center gap-3 px-3">
           <span className="text-[16px] text-white/70">Volumen</span>
           <input type="range" min={0} max={1} step={0.05} value={prefs.volume}

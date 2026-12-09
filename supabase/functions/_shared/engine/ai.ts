@@ -3,6 +3,7 @@ import type { Action, Card, GameState, Meld } from './types.ts';
 import { cardPoints, isJoker } from './cards.ts';
 import { ruleFor, TOTAL_ROUNDS } from './rules.ts';
 import { attachCard, findContract, findSwappableJoker, partialContract, partitionExact } from './melds.ts';
+import { applyAction } from './game.ts';
 
 /** Utilidad de una carta respecto a una mano (más alto = más valiosa). */
 export function usefulness(card: Card, hand: Card[], melds: Meld[] = [], laidDown = false, round = 1): number {
@@ -117,11 +118,17 @@ export function botAction(s: GameState, botId: string, rnd: () => number = Math.
     if (w.discarderId === botId || w.claims.includes(botId) || w.passes.includes(botId)) return null;
     const card = w.card;
     const isNext = w.nextId === botId;
+    if (isNext) {
+      // el del turno no participa en la ventana: si le interesa la coge ya (robo normal); si no, espera a su turno
+      if (isJoker(card)) return { type: 'drawDiscard' };
+      if (!wouldKeep(card, hand, s, me.laidDown)) return null;
+      const u0 = usefulness(card, hand, s.melds, me.laidDown, s.round);
+      return u0 >= 3 || (!me.laidDown && completesContract(hand, card, s.round)) ? { type: 'drawDiscard' } : null;
+    }
     if (isJoker(card)) return { type: 'puedo' };
     if (!wouldKeep(card, hand, s, me.laidDown)) return { type: 'pass' };
     const u = usefulness(card, hand, s.melds, me.laidDown, s.round);
     const completes = !me.laidDown && completesContract(hand, card, s.round);
-    if (isNext) return u >= 3 || completes ? { type: 'puedo' } : { type: 'pass' };
     // ¡PUEDO! cuesta una carta de castigo: solo si merece mucho la pena
     if (completes && rnd() < 0.85) return { type: 'puedo' };
     if (!me.laidDown && u >= 6 && hand.length < 12 && rnd() < 0.35) return { type: 'puedo' };
@@ -163,4 +170,40 @@ export function botAction(s: GameState, botId: string, rnd: () => number = Math.
 
   const d = chooseDiscard(hand, s.melds, me.laidDown, s.round);
   return { type: 'discard', cardId: d.id };
+}
+
+/**
+ * Online: una IA juega por los jugadores ausentes mientras no vuelvan.
+ * Marca `connected` en el estado y ejecuta las acciones que les tocan (turno o ventana ¡PUEDO!).
+ */
+export function runAbsentBots(
+  input: GameState,
+  absent: Set<string>,
+  now: number,
+  maxSteps = 60,
+): { state: GameState; changed: boolean } {
+  let s = input;
+  let changed = false;
+  if (s.players.some((p) => p.connected === absent.has(p.id))) {
+    s = structuredClone(s);
+    for (const p of s.players) p.connected = !absent.has(p.id);
+    changed = true;
+  }
+  if (!absent.size) return { state: s, changed };
+  for (let step = 0; step < maxSteps; step++) {
+    let acted = false;
+    for (const id of absent) {
+      const a = botAction(s, id);
+      if (!a) continue;
+      const r = applyAction(s, id, a, now);
+      if (r.result.ok && !r.result.noop) {
+        s = r.state;
+        changed = true;
+        acted = true;
+        break;
+      }
+    }
+    if (!acted) break;
+  }
+  return { state: s, changed };
 }

@@ -14,12 +14,13 @@ export function cardLabel(c: Card): string {
   return isJoker(c) ? 'Joker' : `${RANK_LABEL[c.rank]}${SUIT_SYMBOL[c.suit]}`;
 }
 
-/** Puntos de penalización por carta que queda en la mano */
+/** Puntos de penalización por carta que queda en la mano:
+ *  2–9 = su número · 10, J, Q, K = 10 · As = 20 · Joker = 50 */
 export function cardPoints(c: Card): number {
   if (isJoker(c)) return 50;
   if (c.rank === 1) return 20;
   if (c.rank >= 10) return 10;
-  return 5;
+  return c.rank;
 }
 
 export const handPoints = (hand: Card[]) => hand.reduce((s, c) => s + cardPoints(c), 0);

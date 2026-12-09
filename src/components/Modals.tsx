@@ -64,7 +64,7 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
           </p>
           <h3 className="font-pixel text-[16px] text-white/70 mt-4 mb-2">VALOR DE LAS CARTAS</h3>
           <div className="grid grid-cols-4 gap-2 text-center text-[14px]">
-            <div className="flex flex-col items-center gap-1"><PlayingCard card={sample(7, 'S')} size="sm" tilt={false} />2–9 = 5</div>
+            <div className="flex flex-col items-center gap-1"><PlayingCard card={sample(7, 'S')} size="sm" tilt={false} />2–9 = su nº</div>
             <div className="flex flex-col items-center gap-1"><PlayingCard card={sample(12, 'H')} size="sm" tilt={false} />10–K = 10</div>
             <div className="flex flex-col items-center gap-1"><PlayingCard card={sample(1, 'D')} size="sm" tilt={false} />As = 20</div>
             <div className="flex flex-col items-center gap-1"><PlayingCard card={{ id: 'hj', rank: 0, suit: 'X' }} size="sm" tilt={false} />Joker = 50</div>
@@ -75,11 +75,12 @@ export function HelpModal({ open, onClose }: { open: boolean; onClose: () => voi
           <p><b className="text-[#f5c542]">Trío:</b> 3+ cartas del mismo valor. Máx. 1 Joker por cada 2 naturales.</p>
           <p><b className="text-[#f5c542]">Escalera:</b> 4+ consecutivas del mismo palo. As abajo (A-2-3-4) o arriba (J-Q-K-A), sin dar la vuelta. Nunca 2 Jokers seguidos.</p>
           <p><b className="text-[#f5c542]">Comodines:</b> solo los Jokers (el 2 es una carta normal).</p>
-          <p><b className="text-[#f5c542]">¡PUEDO!:</b> tras cada descarte hay 4 s. Si la coge el siguiente, es su robo normal. Si la pide otro: se la lleva + 1 de castigo y el turno vuelve al que tocaba. Prioridad: el más cercano en sentido horario.</p>
-          <p><b className="text-[#f5c542]">Bajar:</b> exactamente la jugada de la ronda. Después puedes apoyar cartas en cualquier combinación y cambiar el Joker de una escalera por la carta natural que sustituye.</p>
+          <p><b className="text-[#f5c542]">Turnos:</b> se juega en sentido contrario a las agujas del reloj (el siguiente es el de tu derecha).</p>
+          <p><b className="text-[#f5c542]">¡PUEDO!:</b> tras cada descarte, los demás tienen 7 s para pedir la carta: se la llevan + 1 de castigo y el turno sigue con quien tocaba. Si varios la piden, gana el más cercano en el orden de juego. Al jugador del turno la carta no se le caduca: puede cogerla del pozo (sin castigo) en cualquier momento de su robo.</p>
+          <p><b className="text-[#f5c542]">Bajar:</b> exactamente la jugada de la ronda. Después puedes meter cartas en cualquier combinación y cambiar el Joker de una escalera por la carta natural que sustituye.</p>
           <p><b className="text-[#f5c542]">Ronda 7:</b> no se cierra descartando. Solo puedes bajar cuando tengas TODAS tus cartas ligadas, y las bajas todas a la vez sin que te sobre ninguna.</p>
           <h3 className="font-pixel text-[16px] text-white/70 pt-1">CONTROLES</h3>
-          <p className="text-white/70">Clic en carta = seleccionar · Arrastrar = reordenar · Clic en mazo/pozo = robar · BAJAR JUGADA = vas rellenando los huecos (Trío 1, Trío 2, Escalera 1…) seleccionando cartas y pulsando CONFIRMAR · Clic en una combinación de la mesa con cartas seleccionadas = apoyar / cambiar Joker.</p>
+          <p className="text-white/70">Clic en carta = seleccionar · Arrastrar = reordenar · Clic en mazo/pozo = robar · BAJAR JUGADA = vas rellenando los huecos (Trío 1, Trío 2, Escalera 1…) seleccionando cartas y pulsando CONFIRMAR · METER CARTAS (o clic en una combinación con cartas seleccionadas) = añadirlas o cambiar un Joker · Pasa el ratón por las jugadas de los rivales para verlas en grande.</p>
         </div>
       </div>
     </Modal>

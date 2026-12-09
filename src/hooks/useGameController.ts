@@ -3,7 +3,7 @@ import {
   applyAction, botAction, createGame, getView, nextDeadline,
   type Action, type GameState, type GameView,
 } from '@engine';
-import { gameAction, supabase } from '../lib/supabase';
+import { gameAction, rpc, supabase } from '../lib/supabase';
 
 export interface SendResult {
   ok: boolean;
@@ -171,6 +171,37 @@ export function useOnlineGame(roomId: string, uid: string, nickname: string): Ga
     },
     [roomId, accept],
   );
+
+  // Latido: el servidor sabe que sigo aquí (si dejo de mandarlo, una IA juega por mí)
+  useEffect(() => {
+    const beat = () => void rpc('heartbeat', { p_room: roomId }).catch(() => undefined);
+    beat();
+    const t = window.setInterval(beat, 8000);
+    const onVis = () => { if (document.visibilityState === 'visible') beat(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [roomId]);
+
+  // Si el jugador que debe actuar se ha ido, avisamos al servidor para que juegue su IA
+  useEffect(() => {
+    if (!view) return;
+    const gone = (id: string) => {
+      const p = view.players.find((x) => x.id === id);
+      return !!p && (!p.connected || !online.has(id));
+    };
+    let waitingOnGone = false;
+    if ((view.phase === 'draw' || view.phase === 'play') && gone(view.players[view.turnIndex].id)) waitingOnGone = true;
+    if (view.phase === 'window' && view.window) {
+      const w = view.window;
+      waitingOnGone = view.players.some((p) => p.id !== w.discarderId && p.id !== w.nextId && !w.claims.includes(p.id) && !w.passes.includes(p.id) && gone(p.id));
+    }
+    if (!waitingOnGone) return;
+    const t = window.setInterval(() => void send({ type: 'tick' }), 3000 + Math.random() * 1500);
+    return () => clearInterval(t);
+  }, [view, online, send]);
 
   // Ticks: cuando vence la ventana ¡PUEDO! o el tiempo de turno, alguien avisa al servidor
   useEffect(() => {

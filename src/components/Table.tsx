@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { useState } from 'react';
 import { Check, Crown, WifiOff, Bot } from 'lucide-react';
 import type { Card, GameView, Meld, PublicPlayer } from '@engine';
 import { PlayingCard, CARD_DIM, type CardSize } from './PlayingCard';
@@ -34,6 +35,37 @@ export function MeldView({
         ))}
       </div>
     </motion.div>
+  );
+}
+
+/** Jugada de un rival: pequeña en la mesa, se amplía al pasar el ratón o al hacer clic. */
+function ZoomMeld({ meld, size, onClick, active }: { meld: Meld; size: CardSize; onClick: () => void; active: boolean }) {
+  const [pinned, setPinned] = useState(false);
+  const [hover, setHover] = useState(false);
+  const big = hover || pinned;
+  return (
+    <div
+      className="relative"
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => { setHover(false); setPinned(false); }}
+    >
+      <MeldView meld={meld} size={size} onClick={() => { if (active) onClick(); else setPinned((p) => !p); }} active={active} />
+      <AnimatePresence>
+        {big && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.6, y: -6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.6 }}
+            transition={{ duration: 0.12 }}
+            className="absolute left-1/2 top-full mt-2 -translate-x-1/2 z-[60] pointer-events-none drop-shadow-[0_10px_20px_rgba(0,0,0,.6)]"
+          >
+            <div className="rounded-xl bg-[#06281e] border-2 border-[#c9a44a] p-1">
+              <MeldView meld={meld} size="md" />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -87,11 +119,12 @@ export function OpponentSeat({
         <span className="truncate">{player.isBot ? `BOT ${player.name.toUpperCase()}` : player.name.toUpperCase()}</span>
         <span className="text-white/50">· {player.handCount}</span>
         {offline && <WifiOff size={11} className="text-chip-red shrink-0" />}
+        {!player.connected && !player.isBot && <span className="text-[10px] px-1 rounded bg-[#8a4fd8] text-white" title="Se ha ido: juega una IA hasta que vuelva">IA</span>}
       </div>
       {melds.length > 0 && (
         <div className="flex flex-wrap justify-center gap-1.5 max-w-[340px]">
           {melds.map((m) => (
-            <MeldView key={m.id} meld={m} size={compact ? 'xs' : 'sm'} onClick={() => onMeldClick(m)} active={activeMeld(m)} />
+            <ZoomMeld key={m.id} meld={m} size={compact ? 'xs' : 'sm'} onClick={() => onMeldClick(m)} active={activeMeld(m)} />
           ))}
         </div>
       )}
@@ -101,11 +134,11 @@ export function OpponentSeat({
 
 // ── Mazo + pozo ─────────────────────────────────────────────────────
 export function DeckAndDiscard({
-  view, canDraw, onDrawDeck, onDrawDiscard, size = 'lg',
-}: { view: GameView; canDraw: boolean; onDrawDeck: () => void; onDrawDiscard: () => void; size?: CardSize }) {
+  view, canDraw, canTakeDiscard, onDrawDeck, onDrawDiscard, size = 'lg',
+}: { view: GameView; canDraw: boolean; canTakeDiscard: boolean; onDrawDeck: () => void; onDrawDiscard: () => void; size?: CardSize }) {
   const dim = CARD_DIM[size];
   const top: Card | null = view.discardTop;
-  const discardTakeable = canDraw && view.discardLive && !!top;
+  const discardTakeable = canTakeDiscard && view.discardLive && !!top;
   const layers = Math.min(5, Math.ceil(view.deckCount / 15));
   return (
     <div className="flex items-start gap-10">
@@ -157,8 +190,9 @@ export interface LaySlot {
 }
 
 export function MesaArea({
-  view, laying, slots, current, onSlotClick, onMeldClick, activeMeld, title,
+  view, laying, slots, current, onSlotClick, onMeldClick, activeMeld, title, compact,
 }: {
+  compact?: boolean;
   view: GameView;
   laying: boolean;
   slots: LaySlot[];
@@ -170,7 +204,7 @@ export function MesaArea({
 }) {
   const mine = view.melds.filter((m) => m.ownerId === view.meId);
   return (
-    <div className="mesa-frame relative min-h-[128px] min-w-[480px] max-w-[1100px] px-4 pt-6 pb-3 flex">
+    <div className={`mesa-frame relative min-w-[420px] max-w-[1100px] px-3 flex ${compact ? 'min-h-[86px] pt-4 pb-2' : 'min-h-[112px] pt-5 pb-2'}`}>
       <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-md bg-[#06281e] border-2 border-[rgba(120,200,160,.35)] font-pixel text-[14px] text-white/90 whitespace-nowrap">
         {title}
       </div>
@@ -183,7 +217,7 @@ export function MesaArea({
                 key={i}
                 layout
                 onClick={() => onSlotClick(i)}
-                className={`relative rounded-lg px-2 pt-5 pb-2 min-w-[160px] min-h-[128px] flex items-center justify-center transition-colors ${
+                className={`relative rounded-lg px-2 pt-4 pb-1.5 min-w-[140px] ${compact ? 'min-h-[80px]' : 'min-h-[96px]'} flex items-center justify-center transition-colors ${
                   isCur ? 'border-[3px] border-dashed border-[#f5c542] bg-[#f5c542]/10 animate-pulseglow' : sl.cards.length ? 'border-2 border-chip-green/60 bg-black/25' : 'slot-empty'
                 }`}
               >
@@ -193,7 +227,7 @@ export function MesaArea({
                 {sl.cards.length ? (
                   <div className="flex">
                     {sl.cards.map((c, k) => (
-                      <div key={c.id} style={{ marginLeft: k ? -36 : 0 }}><PlayingCard card={c} size="md" tilt={false} /></div>
+                      <div key={c.id} style={{ marginLeft: k ? (compact ? -26 : -30) : 0 }}><PlayingCard card={c} size={compact ? 'sm' : 'md'} tilt={false} /></div>
                     ))}
                   </div>
                 ) : (
@@ -204,10 +238,10 @@ export function MesaArea({
           })
         ) : mine.length === 0 ? (
           <div className="flex gap-3 items-center">
-            {Array.from({ length: 5 }).map((_, i) => <div key={i} className="slot-empty w-[64px] h-[88px]" />)}
+            {Array.from({ length: 5 }).map((_, i) => <div key={i} className={`slot-empty ${compact ? 'w-[44px] h-[60px]' : 'w-[56px] h-[76px]'}`} />)}
           </div>
         ) : (
-          mine.map((m) => <MeldView key={m.id} meld={m} size="md" onClick={() => onMeldClick(m)} active={activeMeld(m)} />)
+          mine.map((m) => <MeldView key={m.id} meld={m} size={compact ? 'sm' : 'md'} onClick={() => onMeldClick(m)} active={activeMeld(m)} />)
         )}
       </div>
     </div>
